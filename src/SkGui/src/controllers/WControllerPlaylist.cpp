@@ -2024,6 +2024,17 @@ bool WControllerPlaylistPrivate::applySourcePlaylist(WPlaylist     * playlist,
 
         return true;
     }
+    else if (WControllerPlaylist::urlIsAccount(source))
+    {
+        WBackendNetQuery query(source, urlBase, index);
+
+        query.type   = WBackendNetQuery::TypeAccount;
+        query.target = WBackendNetQuery::TargetVbml;
+
+        getDataPlaylist(playlist, query);
+
+        return true;
+    }
 
     WBackendNet * backend = q->backendFromUrl(source);
 
@@ -2279,6 +2290,19 @@ bool WControllerPlaylistPrivate::applySourceFolder(WLibraryFolder * folder,
         WBackendNetQuery query(source, urlBase, index);
 
         query.type   = WBackendNetQuery::TypeVbml;
+        query.target = WBackendNetQuery::TargetVbml;
+
+        getDataFolder(folder, query);
+
+        return true;
+    }
+    else if (WControllerPlaylist::urlIsAccount(source))
+    {
+        addFolderSearch(folder, source, WControllerNetwork::urlName(source));
+
+        WBackendNetQuery query(source, urlBase, index);
+
+        query.type   = WBackendNetQuery::TypeAccount;
         query.target = WBackendNetQuery::TargetVbml;
 
         getDataFolder(folder, query);
@@ -6288,6 +6312,11 @@ WRemoteData * WControllerPlaylist::getDataQuery(WAbstractLoader        * loader,
 /* Q_INVOKABLE static */ bool WControllerPlaylist::urlIsVbmlRun(const QString & url)
 {
     return url.startsWith("vbml:run", Qt::CaseInsensitive);
+}
+
+/* Q_INVOKABLE static */ bool WControllerPlaylist::urlIsAccount(const QString & url)
+{
+    return url.startsWith("account:", Qt::CaseInsensitive);
 }
 
 /* Q_INVOKABLE static */ bool WControllerPlaylist::urlIsVbmlConnect(const QString & url)

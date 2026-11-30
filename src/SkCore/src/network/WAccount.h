@@ -73,6 +73,10 @@ public: // Interface
 
     Q_INVOKABLE void logout();
 
+    // NOTE: Requests with the account headers, the reply is deleted once finished.
+    QNetworkReply * get (const QString & url);
+    QNetworkReply * post(const QString & url, const QByteArray & json);
+
 signals:
     void urlChanged     ();
     void keyChanged     ();
@@ -106,6 +110,7 @@ private:
     W_DECLARE_PRIVATE(WAccount)
 
     Q_PRIVATE_SLOT(d_func(), void onFinished(QNetworkReply *))
+    Q_PRIVATE_SLOT(d_func(), void onRefresh())
 };
 
 #include <private/WAccount_p>

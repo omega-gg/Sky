@@ -62,8 +62,12 @@ void WAccountPrivate::init()
 
     error = WAccount::ErrorNone;
 
+    timer.setSingleShot(true);
+
     QObject::connect(manager, SIGNAL(finished(QNetworkReply *)),
                      q,       SLOT(onFinished(QNetworkReply *)));
+
+    QObject::connect(&timer, SIGNAL(timeout()), q, SLOT(onRefresh()));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -76,11 +80,10 @@ void WAccountPrivate::requestToken(const QString & grant, const QJsonObject & bo
 
     access = QString();
 
-    QNetworkRequest request = getRequest(url + "/token?grant_type=" + grant);
+    Q_Q(WAccount);
 
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-
-    reply = manager->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    reply = q->post(url + "/token?grant_type=" + grant,
+                    QJsonDocument(body).toJson(QJsonDocument::Compact));
 
     setLoading(true);
 
@@ -167,6 +170,8 @@ void WAccountPrivate::setError(WAccount::Error error)
 
 void WAccountPrivate::clear()
 {
+    timer.stop();
+
     access = QString();
     token  = QString();
 
@@ -221,6 +226,9 @@ void WAccountPrivate::onFinished(QNetworkReply * networkReply)
 
         setError(WAccount::ErrorNetwork);
 
+        // NOTE: We retry the saved session in a minute.
+        if (token.isEmpty() == false) timer.start(60000);
+
         return;
     }
 
@@ -245,6 +253,9 @@ void WAccountPrivate::onFinished(QNetworkReply * networkReply)
         // NOTE: The refresh token rotates, so we save the new one right away.
         token = object.value("refresh_token").toString();
 
+        // NOTE: We refresh the session a minute before the access token expires.
+        timer.start(qMax(object.value("expires_in").toInt() - 60, 60) * 1000);
+
         setEmail(object.value("user").toObject().value("email").toString());
 
         save();
@@ -268,6 +279,15 @@ void WAccountPrivate::onFinished(QNetworkReply * networkReply)
     setLoading(false);
 
     setConnected(true);
+}
+
+void WAccountPrivate::onRefresh()
+{
+    QJsonObject body;
+
+    body.insert("refresh_token", token);
+
+    requestToken("refresh_token", body);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -298,11 +318,7 @@ void WAccountPrivate::onFinished(QNetworkReply * networkReply)
 
     d->setEmail(settings.value("email").toString());
 
-    QJsonObject body;
-
-    body.insert("refresh_token", d->token);
-
-    d->requestToken("refresh_token", body);
+    d->onRefresh();
 }
 
 /* Q_INVOKABLE */ void WAccount::login(const QString & email, const QString & password,
@@ -333,6 +349,26 @@ void WAccountPrivate::onFinished(QNetworkReply * networkReply)
     }
 
     d->clear();
+}
+
+//-------------------------------------------------------------------------------------------------
+
+QNetworkReply * WAccount::get(const QString & url)
+{
+    Q_D(WAccount);
+
+    return d->manager->get(d->getRequest(url));
+}
+
+QNetworkReply * WAccount::post(const QString & url, const QByteArray & json)
+{
+    Q_D(WAccount);
+
+    QNetworkRequest request = d->getRequest(url);
+
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    return d->manager->post(request, json);
 }
 
 //-------------------------------------------------------------------------------------------------

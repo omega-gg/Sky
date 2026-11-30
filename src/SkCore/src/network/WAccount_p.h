@@ -35,6 +35,7 @@
 
 // Qt includes
 #include <QNetworkRequest>
+#include <QTimer>
 
 // Private includes
 #include <private/Sk_p>
@@ -76,10 +77,14 @@ public: // Functions
 public: // Slots
     void onFinished(QNetworkReply * reply);
 
+    void onRefresh();
+
 public: // Variables
     QNetworkAccessManager * manager;
 
     QNetworkReply * reply;
+
+    QTimer timer;
 
     QString url;
     QString key;

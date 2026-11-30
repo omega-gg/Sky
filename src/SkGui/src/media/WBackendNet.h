@@ -53,7 +53,8 @@ public: // Enums
         TypeVbml,
         //TypeWeb,
         TypeImage,
-        TypeTorrent
+        TypeTorrent,
+        TypeAccount
     };
 
     enum Target
