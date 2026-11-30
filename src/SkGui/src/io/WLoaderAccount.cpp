@@ -32,6 +32,7 @@
 #include <QJsonArray>
 
 // Sk includes
+#include <WControllerApplication>
 #include <WControllerDownload>
 #include <WControllerPlaylist>
 #include <WAccount>
@@ -69,16 +70,25 @@ void WLoaderAccountPrivate::onFinished()
     else
     {
         // NOTE: The reply is a json array of urls, we turn it into a vbml playlist.
-        QStringList urls;
+        QJsonArray urls = QJsonDocument::fromJson(reply->readAll()).array();
 
-        foreach (const QJsonValue & value, QJsonDocument::fromJson(reply->readAll()).array())
+        QString vbml = WControllerPlaylist::vbml();
+
+        Sk::bmlPair(vbml, "type",  "playlist",                          "\n\n");
+        Sk::bmlPair(vbml, "title", reply->property("title").toString(), "\n\n");
+
+        // NOTE: An empty list has no tracks block, like WPlaylist::toVbml.
+        if (urls.isEmpty() == false)
         {
-            urls.append("    " + value.toString());
-        }
+            Sk::bmlList(vbml, "tracks");
 
-        QString vbml = WControllerPlaylist::vbml() + "type: playlist\n\n"
-                       "title: " + reply->property("title").toString() + "\n\n"
-                       "tracks: |\n" + urls.join('\n');
+            QString tab = Sk::tabs(1);
+
+            foreach (const QJsonValue & value, urls)
+            {
+                Sk::bmlValue(vbml, tab + value.toString());
+            }
+        }
 
         buffer->setData(vbml.toUtf8());
     }
