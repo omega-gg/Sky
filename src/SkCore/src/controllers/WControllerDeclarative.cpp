@@ -70,6 +70,9 @@ WControllerDeclarativePrivate::WControllerDeclarativePrivate(WControllerDeclarat
 
 /* virtual */ WControllerDeclarativePrivate::~WControllerDeclarativePrivate()
 {
+    // NOTE: Deleting the engine after qApp hangs on its image reader thread.
+    delete engine;
+
     W_CLEAR_CONTROLLER(WControllerDeclarative);
 }
 
