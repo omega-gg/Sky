@@ -18,6 +18,10 @@ HEADERS += src/media/WBackendNet.h \
            src/media/WPlaylist_p.h \
            src/media/WAccountPush.h \
            src/media/WAccountPush_p.h \
+           src/media/WAccountBackend.h \
+           src/media/WAccountBackend_p.h \
+           src/media/WAccountList.h \
+           src/media/WAccountList_p.h \
            src/media/WLoaderPlaylist.h \
            src/media/WLoaderPlaylist_p.h \
            src/media/WLoaderSuggest.h \
@@ -52,6 +56,8 @@ SOURCES += src/media/WBackendNet.cpp \
            src/media/WLibraryFolderRelated.cpp \
            src/media/WPlaylist.cpp \
            src/media/WAccountPush.cpp \
+           src/media/WAccountBackend.cpp \
+           src/media/WAccountList.cpp \
            src/media/WPlaylist_patch.cpp \
            src/media/WLoaderPlaylist.cpp \
            src/media/WLoaderSuggest.cpp \
