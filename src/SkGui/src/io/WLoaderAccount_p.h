@@ -45,15 +45,13 @@ class SK_GUI_EXPORT WLoaderAccountPrivate : public WAbstractLoaderPrivate
 public:
     WLoaderAccountPrivate(WLoaderAccount * p);
 
-    void init(WAccount * account, const QString & url);
+    void init(WAccount * account);
 
 public: // Slots
     void onFinished();
 
 public: // Variables
     WAccount * account;
-
-    QString url;
 
     QHash<QIODevice *, QNetworkReply *> replies;
 

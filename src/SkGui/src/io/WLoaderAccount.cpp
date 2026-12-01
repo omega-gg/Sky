@@ -27,14 +27,9 @@
 // Qt includes
 #include <QBuffer>
 #include <QNetworkReply>
-#include <QUrlQuery>
-#include <QJsonDocument>
-#include <QJsonArray>
 
 // Sk includes
-#include <WControllerApplication>
 #include <WControllerDownload>
-#include <WControllerPlaylist>
 #include <WAccount>
 
 //=================================================================================================
@@ -43,10 +38,9 @@
 
 WLoaderAccountPrivate::WLoaderAccountPrivate(WLoaderAccount * p) : WAbstractLoaderPrivate(p) {}
 
-void WLoaderAccountPrivate::init(WAccount * account, const QString & url)
+void WLoaderAccountPrivate::init(WAccount * account)
 {
     this->account = account;
-    this->url     = url;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -65,33 +59,9 @@ void WLoaderAccountPrivate::onFinished()
 
     if (reply->error())
     {
-        q->setError(q->getData(buffer), reply->errorString());
+         q->setError(q->getData(buffer), reply->errorString());
     }
-    else
-    {
-        // NOTE: The reply is a json array of urls, we turn it into a vbml playlist.
-        QJsonArray urls = QJsonDocument::fromJson(reply->readAll()).array();
-
-        QString vbml = WControllerPlaylist::vbml();
-
-        Sk::bmlPair(vbml, "type",  "playlist",                          "\n\n");
-        Sk::bmlPair(vbml, "title", reply->property("title").toString(), "\n\n");
-
-        // NOTE: An empty list has no tracks block, like WPlaylist::toVbml.
-        if (urls.isEmpty() == false)
-        {
-            Sk::bmlList(vbml, "tracks");
-
-            QString tab = Sk::tabs(1);
-
-            foreach (const QJsonValue & value, urls)
-            {
-                Sk::bmlValue(vbml, tab + value.toString());
-            }
-        }
-
-        buffer->setData(vbml.toUtf8());
-    }
+    else buffer->setData(reply->readAll());
 
     buffer->open(QIODevice::ReadOnly);
 
@@ -102,10 +72,10 @@ void WLoaderAccountPrivate::onFinished()
 // WLoaderAccount
 //=================================================================================================
 
-WLoaderAccount::WLoaderAccount(WAccount * account, const QString & url, QObject * parent)
+/* explicit */ WLoaderAccount::WLoaderAccount(WAccount * account, QObject * parent)
     : WAbstractLoader(new WLoaderAccountPrivate(this), parent)
 {
-    Q_D(WLoaderAccount); d->init(account, url);
+    Q_D(WLoaderAccount); d->init(account);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -116,20 +86,7 @@ WLoaderAccount::WLoaderAccount(WAccount * account, const QString & url, QObject 
 {
     Q_D(WLoaderAccount);
 
-    // NOTE: We skip the 'account:' prefix, the 'title' item names the playlist.
-    QUrl url(d->url + '/' + data->url().mid(8));
-
-    QUrlQuery query(url);
-
-    QString title = query.queryItemValue("title", QUrl::FullyDecoded);
-
-    query.removeQueryItem("title");
-
-    url.setQuery(query);
-
-    QNetworkReply * reply = d->account->get(url.toString());
-
-    reply->setProperty("title", title);
+    QNetworkReply * reply = d->account->get(data->url());
 
     QBuffer * buffer = new QBuffer;
 

@@ -37,8 +37,8 @@ class SK_GUI_EXPORT WLoaderAccount : public WAbstractLoader
     Q_OBJECT
 
 public:
-    // NOTE: 'account:<path>' is fetched from '<url>/<path>' with the account headers.
-    WLoaderAccount(WAccount * account, const QString & url, QObject * parent = NULL);
+    // NOTE: Fetches the queries with the headers of the account.
+    explicit WLoaderAccount(WAccount * account, QObject * parent = NULL);
 
 protected: // WAbstractLoader implementation
     /* virtual */ QIODevice * load(WRemoteData * data);

@@ -378,8 +378,6 @@ public: // Static functions
     Q_INVOKABLE static bool urlIsVbmlRun    (const QString & url); // vbml run url.
     Q_INVOKABLE static bool urlIsVbmlConnect(const QString & url); // vbml connect url.
 
-    Q_INVOKABLE static bool urlIsAccount(const QString & url); // fetched through an account.
-
     //---------------------------------------------------------------------------------------------
 
     Q_INVOKABLE static bool extensionIsMedia(const QString & extension);
