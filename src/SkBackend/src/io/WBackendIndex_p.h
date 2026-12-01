@@ -85,6 +85,7 @@ public: // Variables
     QStringList backendsTrack;
     QStringList backendsCover;
     QStringList backendsSubtitle;
+    QStringList backendsAccount;
 
     QList<WBackendIndexItem> backends;
 

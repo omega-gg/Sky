@@ -45,6 +45,9 @@ public: // Interface
     Q_INVOKABLE void update();
     Q_INVOKABLE void reload();
 
+    // NOTE: The backends that declare an account.
+    Q_INVOKABLE QStringList getAccountIds() const;
+
 public: // WBackendLoader reimplementation
     /* Q_INVOKABLE virtual */ bool checkId(const QString & id) const;
 

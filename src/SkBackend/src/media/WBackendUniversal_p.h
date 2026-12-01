@@ -87,6 +87,8 @@ public: // Variables
 
     QList<WLibraryFolderItem> items;
 
+    QVariantMap account;
+
     QString validate;
 
     //---------------------------------------------------------------------------------------------
@@ -112,6 +114,7 @@ public: // Variables
     QString extractPlaylist;
     QString extractFolder;
     QString extractItem;
+    QString extractAccount;
 
     QString queryFailed;
 
@@ -203,6 +206,15 @@ public: // Functions
 
     //---------------------------------------------------------------------------------------------
 
+    void applyAccountParameters(WBackendUniversalParameters * parameters,
+                                const QByteArray            & data,
+                                const WBackendNetQuery      & query) const;
+
+    void applyAccountResults(WBackendUniversalParameters * parameters,
+                             WBackendNetAccount          * reply) const;
+
+    //---------------------------------------------------------------------------------------------
+
     void applyTrack(QList<WTrack>             * tracks, const QVariant & value) const;
     void applyItem (QList<WLibraryFolderItem> * items,  const QVariant & value) const;
 
@@ -248,6 +260,7 @@ public: // Variables
     QString source;
 
     QVariant global;
+    QVariant account;
 
     QMetaMethod method;
 

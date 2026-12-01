@@ -2563,6 +2563,10 @@ private: // Functions
 
     QList<WLibraryFolderItem> extractItems(const WYamlReader & reader) const;
 
+    QVariantMap extractAccount(const WYamlReader & reader) const;
+
+    QStringList extractAccountItems(const WYamlNode & node, const QString & key) const;
+
     QString extractValue(const WYamlNode & node, const QString & key) const;
 
 signals:
@@ -2641,6 +2645,8 @@ signals:
 
     data.items = extractItems(reader);
 
+    data.account = extractAccount(reader);
+
     data.validate = reader.extractString("validate");
 
     //---------------------------------------------------------------------------------------------
@@ -2667,6 +2673,7 @@ signals:
     data.extractPlaylist = reader.extractString("EXTRACT_PLAYLIST");
     data.extractFolder   = reader.extractString("EXTRACT_FOLDER");
     data.extractItem     = reader.extractString("EXTRACT_ITEM");
+    data.extractAccount  = reader.extractString("EXTRACT_ACCOUNT");
 
     data.queryFailed = reader.extractString("QUERY_FAILED");
 
@@ -2756,6 +2763,37 @@ QList<WLibraryFolderItem> WBackendUniversalQuery::extractItems(const WYamlReader
         item.label = label;
 
         list.append(item);
+    }
+
+    return list;
+}
+
+QVariantMap WBackendUniversalQuery::extractAccount(const WYamlReader & reader) const
+{
+    QVariantMap map;
+
+    const WYamlNode * node = reader.at("account");
+
+    if (node == NULL) return map;
+
+    map.insert("url", node->extractString("url"));
+
+    map.insert("feeds",     extractAccountItems(*node, "feeds"));
+    map.insert("playlists", extractAccountItems(*node, "playlists"));
+
+    return map;
+}
+
+QStringList WBackendUniversalQuery::extractAccountItems(const WYamlNode & node,
+                                                        const QString   & key) const
+{
+    QStringList list;
+
+    foreach (const QString & string, node.extractList(key))
+    {
+        QString title = string.trimmed();
+
+        if (title.isEmpty() == false) list.append(title);
     }
 
     return list;
@@ -4358,6 +4396,37 @@ void WBackendUniversalPrivate::applyItemResults(WBackendUniversalParameters * pa
 
 //-------------------------------------------------------------------------------------------------
 
+void WBackendUniversalPrivate::applyAccountParameters(WBackendUniversalParameters * parameters,
+                                                      const QByteArray            & data,
+                                                      const WBackendNetQuery      & query) const
+{
+    parameters->add("data", data);
+
+    applyQueryParameters(parameters, query);
+
+    parameters->add("account", account);
+
+    parameters->add("error");
+
+    parameters->add("next");
+
+    parameters->add("expiry");
+}
+
+void WBackendUniversalPrivate::applyAccountResults(WBackendUniversalParameters * parameters,
+                                                   WBackendNetAccount          * reply) const
+{
+    reply->account = *(parameters->value("account"));
+
+    reply->error = parameters->value("error")->toString();
+
+    reply->next = parameters->value("next")->toString();
+
+    reply->expiry = getDate(*(parameters->value("expiry")));
+}
+
+//-------------------------------------------------------------------------------------------------
+
 void WBackendUniversalPrivate::applyTrack(QList<WTrack>  * tracks,
                                           const QVariant & value) const
 {
@@ -4868,6 +4937,20 @@ WLibraryFolderItem WBackendUniversal::getLibraryItem(const QString & id) const
     return WLibraryFolderItem();
 }
 
+/* Q_INVOKABLE virtual */ QVariantMap WBackendUniversal::getAccount() const
+{
+    Q_D(const WBackendUniversal);
+
+    QVariantMap map = d->data.account;
+
+    if (map.isEmpty()) return map;
+
+    // NOTE: The login is scripted when the backend extracts the account replies.
+    map.insert("login", (d->data.extractAccount.isEmpty() == false));
+
+    return map;
+}
+
 //-------------------------------------------------------------------------------------------------
 
 /* Q_INVOKABLE virtual */
@@ -5127,6 +5210,8 @@ WBackendNetQuery WBackendUniversal::createQuery(const QString & method, const QS
     parameters.add("q",      q);
     parameters.add("t",      t);
 
+    parameters.add("account", d->account);
+
     script->run(&parameters);
 
     d->applyQueryResults(&parameters, &query);
@@ -5276,6 +5361,34 @@ WBackendNetItem WBackendUniversal::extractItem(const QByteArray       & data,
     return reply;
 }
 
+/* Q_INVOKABLE virtual */
+WBackendNetAccount WBackendUniversal::extractAccount(const QByteArray       & data,
+                                                     const WBackendNetQuery & query) const
+{
+    Q_D(const WBackendUniversal);
+
+#ifdef SK_BACKEND_LOG
+    qDebug("FUNCTION extractAccount");
+#endif
+
+    WBackendUniversalScript * script = cache->getScript(d->id + ".extractAccount",
+                                                        d->data.extractAccount);
+
+    if (script == NULL) return WBackendNetAccount();
+
+    WBackendUniversalParameters parameters(*script, d->global);
+
+    WBackendNetAccount reply;
+
+    d->applyAccountParameters(&parameters, data, query);
+
+    script->run(&parameters);
+
+    d->applyAccountResults(&parameters, &reply);
+
+    return reply;
+}
+
 //-------------------------------------------------------------------------------------------------
 
 /* Q_INVOKABLE virtual */ void WBackendUniversal::queryFailed(const WBackendNetQuery & query)
@@ -5363,6 +5476,17 @@ void WBackendUniversal::applyItem(const WBackendNetQuery &,
 #endif
 
     d->global = item.backup;
+}
+
+/* Q_INVOKABLE virtual */ void WBackendUniversal::applyAccount(const WBackendNetAccount & account)
+{
+    Q_D(WBackendUniversal);
+
+#ifdef SK_BACKEND_LOG
+    qDebug("FUNCTION applyAccount");
+#endif
+
+    d->account = account.account;
 }
 
 #endif // SK_NO_BACKENDUNIVERSAL

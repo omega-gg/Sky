@@ -832,6 +832,11 @@ WBackendNet::WBackendNet(WBackendNetPrivate * p) : QObject(), WPrivatable(p)
     return WLibraryFolderItem();
 }
 
+/* Q_INVOKABLE virtual */ QVariantMap WBackendNet::getAccount() const
+{
+    return QVariantMap();
+}
+
 //-------------------------------------------------------------------------------------------------
 
 /* Q_INVOKABLE virtual */ QString WBackendNet::getTrackId(const QString &) const
@@ -959,6 +964,15 @@ WBackendNetItem WBackendNet::extractItem(const QByteArray       &,
     return WBackendNetItem();
 }
 
+/* Q_INVOKABLE virtual */
+WBackendNetAccount WBackendNet::extractAccount(const QByteArray       &,
+                                               const WBackendNetQuery &) const
+{
+    qWarning("WBackendNet::extractAccount: Not supported.");
+
+    return WBackendNetAccount();
+}
+
 //-------------------------------------------------------------------------------------------------
 
 /* Q_INVOKABLE virtual */ void WBackendNet::queryFailed(const WBackendNetQuery &) {}
@@ -979,6 +993,8 @@ WBackendNetItem WBackendNet::extractItem(const QByteArray       &,
 
 /* Q_INVOKABLE virtual */ void WBackendNet::applyItem(const WBackendNetQuery &,
                                                       const WBackendNetItem  &) {}
+
+/* Q_INVOKABLE virtual */ void WBackendNet::applyAccount(const WBackendNetAccount &) {}
 
 //-------------------------------------------------------------------------------------------------
 // Properties

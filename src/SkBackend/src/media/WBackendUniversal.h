@@ -212,6 +212,8 @@ public: // WBackendNet reimplementation
 
     /* Q_INVOKABLE virtual */ WLibraryFolderItem getLibraryItem(const QString & id) const;
 
+    /* Q_INVOKABLE virtual */ QVariantMap getAccount() const;
+
     /* Q_INVOKABLE virtual */ QString getTrackId(const QString & url) const;
 
     /* Q_INVOKABLE virtual */ WAbstractBackend::Output getTrackOutput(const QString & url) const;
@@ -261,6 +263,10 @@ public: // WBackendNet reimplementation
     WBackendNetItem extractItem(const QByteArray       & data,
                                 const WBackendNetQuery & query) const;
 
+    /* Q_INVOKABLE virtual */
+    WBackendNetAccount extractAccount(const QByteArray       & data,
+                                      const WBackendNetQuery & query) const;
+
     //---------------------------------------------------------------------------------------------
 
     /* Q_INVOKABLE virtual */ void queryFailed(const WBackendNetQuery & query);
@@ -281,6 +287,8 @@ public: // WBackendNet reimplementation
 
     /* Q_INVOKABLE virtual */ void applyItem(const WBackendNetQuery & query,
                                              const WBackendNetItem  & item);
+
+    /* Q_INVOKABLE virtual */ void applyAccount(const WBackendNetAccount & account);
 
 signals:
     void loaded ();

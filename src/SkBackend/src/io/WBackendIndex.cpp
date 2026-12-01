@@ -114,6 +114,7 @@ signals:
     data.backendsTrack    = extractList(reader, "backends_track");
     data.backendsCover    = extractList(reader, "backends_cover");
     data.backendsSubtitle = extractList(reader, "backends_subtitle");
+    data.backendsAccount  = extractList(reader, "backends_account");
 
     data.backends = extractItems(reader);
 
@@ -530,6 +531,13 @@ WBackendIndex::WBackendIndex(const QString & url, QObject * parent)
     if (d->remote) delete d->remote;
 
     d->load();
+}
+
+//-------------------------------------------------------------------------------------------------
+
+/* Q_INVOKABLE */ QStringList WBackendIndex::getAccountIds() const
+{
+    Q_D(const WBackendIndex); return d->data.backendsAccount;
 }
 
 //-------------------------------------------------------------------------------------------------

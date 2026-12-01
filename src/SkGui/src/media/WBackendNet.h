@@ -265,6 +265,23 @@ public: // Variables
 };
 
 //-------------------------------------------------------------------------------------------------
+// WBackendNetAccount
+//-------------------------------------------------------------------------------------------------
+
+class SK_GUI_EXPORT WBackendNetAccount
+{
+public: // Variables
+    // NOTE: The session hash, it's empty when we're logged out.
+    QVariant account;
+
+    QString error;
+
+    QString next;
+
+    QDateTime expiry;
+};
+
+//-------------------------------------------------------------------------------------------------
 // WBackendNetReply
 //-------------------------------------------------------------------------------------------------
 
@@ -474,6 +491,8 @@ public: // Virtual interface
 
     Q_INVOKABLE virtual WLibraryFolderItem getLibraryItem(const QString & id) const; // {}
 
+    Q_INVOKABLE virtual QVariantMap getAccount() const; // {}
+
     Q_INVOKABLE virtual QString getTrackId(const QString & url) const; // {}
 
     Q_INVOKABLE virtual WAbstractBackend::Output getTrackOutput(const QString & url) const; // {}
@@ -525,6 +544,10 @@ public: // Virtual interface
     WBackendNetItem extractItem(const QByteArray       & data,
                                 const WBackendNetQuery & query) const; // {}
 
+    Q_INVOKABLE virtual
+    WBackendNetAccount extractAccount(const QByteArray       & data,
+                                      const WBackendNetQuery & query) const; // {}
+
     //---------------------------------------------------------------------------------------------
 
     Q_INVOKABLE virtual void queryFailed(const WBackendNetQuery & query); // {}
@@ -545,6 +568,8 @@ public: // Virtual interface
 
     Q_INVOKABLE virtual void applyItem(const WBackendNetQuery & query,
                                        const WBackendNetItem  & item); // {}
+
+    Q_INVOKABLE virtual void applyAccount(const WBackendNetAccount & account); // {}
 
 protected: // Functions
     void applyLoaded();
