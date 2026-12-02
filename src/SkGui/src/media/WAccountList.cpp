@@ -93,7 +93,8 @@ void WAccountListPrivate::onLoad()
 {
     Q_Q(WAccountList);
 
-    accounts.clear();
+    // NOTE: backendFromId processes events and can run this again, so we fill a local list.
+    QVariantList list;
 
     foreach (const QString & id, ids)
     {
@@ -140,11 +141,13 @@ void WAccountListPrivate::onLoad()
 
             account.insert("account", QVariant::fromValue(object));
 
-            accounts.append(account);
+            list.append(account);
         }
 
         if (backend) backend->tryDelete();
     }
+
+    accounts = list;
 
     emit q->accountsChanged();
 }
