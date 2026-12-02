@@ -28,6 +28,7 @@
 #include <QNetworkReply>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QSettings>
 #include <QSysInfo>
 
@@ -43,8 +44,14 @@
 
 WAccountPushPrivate::WAccountPushPrivate(WAccountPush * p) : WPrivate(p) {}
 
+/* virtual */ WAccountPushPrivate::~WAccountPushPrivate()
+{
+    if (playlist) playlist->unregisterWatcher(this);
+}
+
 void WAccountPushPrivate::init(WAccount * account, WPlaylist * playlist, const QString & app,
-                               const QString & urlDevice, const QString & urlPush)
+                               const QString & urlDevice, const QString & urlPush,
+                               const QString & urlRemove)
 {
     Q_Q(WAccountPush);
 
@@ -55,6 +62,7 @@ void WAccountPushPrivate::init(WAccount * account, WPlaylist * playlist, const Q
 
     this->urlDevice = urlDevice;
     this->urlPush   = urlPush;
+    this->urlRemove = urlRemove;
 
     device = QSettings(getPath(), QSettings::IniFormat).value("id").toString();
 
@@ -72,6 +80,8 @@ void WAccountPushPrivate::init(WAccount * account, WPlaylist * playlist, const Q
     QObject::connect(playlist, SIGNAL(trackUpdated(int)), q, SLOT(onUpdated(int)));
 
     QObject::connect(&timer, SIGNAL(timeout()), q, SLOT(onPush()));
+
+    playlist->registerWatcher(this);
 
     registerDevice();
 }
@@ -177,6 +187,18 @@ void WAccountPushPrivate::onDevice()
     onPush();
 }
 
+void WAccountPushPrivate::onRemove()
+{
+    QJsonObject body;
+
+    body.insert("p_keys", QJsonArray::fromStringList(keys));
+    body.insert("p_app",  app);
+
+    account->post(urlRemove, QJsonDocument(body).toJson(QJsonDocument::Compact));
+
+    keys.clear();
+}
+
 void WAccountPushPrivate::onPushed()
 {
     Q_Q(WAccountPush);
@@ -194,14 +216,40 @@ void WAccountPushPrivate::onPushed()
 }
 
 //-------------------------------------------------------------------------------------------------
+// Protected WPlaylistWatcher reimplementation
+//-------------------------------------------------------------------------------------------------
+
+/* virtual */ void WAccountPushPrivate::beginTracksRemove(int first, int last)
+{
+    Q_Q(WAccountPush);
+
+    // NOTE: A full playlist drops its last track before an insert, the push trims the server.
+    if (playlist->isFull() && last == playlist->count() - 1) return;
+
+    // NOTE: The tracks removed in a row are sent once.
+    if (keys.isEmpty()) QTimer::singleShot(0, q, SLOT(onRemove()));
+
+    for (int i = first; i <= last; i++)
+    {
+        keys.append(WControllerPlaylist::cleanSource(playlist->trackSource(i)));
+    }
+}
+
+/* virtual */ void WAccountPushPrivate::playlistDestroyed()
+{
+    playlist = NULL;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Ctor / dtor
 //-------------------------------------------------------------------------------------------------
 
 WAccountPush::WAccountPush(WAccount * account, WPlaylist * playlist, const QString & app,
-                           const QString & urlDevice, const QString & urlPush, QObject * parent)
+                           const QString & urlDevice, const QString & urlPush,
+                           const QString & urlRemove, QObject * parent)
     : QObject(parent), WPrivatable(new WAccountPushPrivate(this))
 {
-    Q_D(WAccountPush); d->init(account, playlist, app, urlDevice, urlPush);
+    Q_D(WAccountPush); d->init(account, playlist, app, urlDevice, urlPush, urlRemove);
 }
 
 //-------------------------------------------------------------------------------------------------

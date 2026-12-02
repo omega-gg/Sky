@@ -36,18 +36,23 @@
 // Qt includes
 #include <QTimer>
 
+// Sk includes
+#include <WPlaylist>
+
 // Private includes
 #include <private/Sk_p>
 
 #ifndef SK_NO_ACCOUNTPUSH
 
-class SK_GUI_EXPORT WAccountPushPrivate : public WPrivate
+class SK_GUI_EXPORT WAccountPushPrivate : public WPrivate, public WPlaylistWatcher
 {
 public:
     WAccountPushPrivate(WAccountPush * p);
 
+    /* virtual */ ~WAccountPushPrivate();
+
     void init(WAccount * account, WPlaylist * playlist, const QString & app,
-              const QString & urlDevice, const QString & urlPush);
+              const QString & urlDevice, const QString & urlPush, const QString & urlRemove);
 
 public: // Functions
     void registerDevice();
@@ -61,7 +66,8 @@ public: // Slots
     void onMoved   (const QList<int> & indexes, int to);
     void onUpdated (int index);
 
-    void onPush();
+    void onPush  ();
+    void onRemove();
 
     void onDevice();
     void onPushed();
@@ -74,6 +80,7 @@ public: // Variables
 
     QString urlDevice;
     QString urlPush;
+    QString urlRemove;
 
     QString device;
 
@@ -81,6 +88,14 @@ public: // Variables
     bool pending;
 
     QTimer timer;
+
+    // NOTE: The keys of the removed tracks, sent together.
+    QStringList keys;
+
+protected: // WPlaylistWatcher reimplementation
+    /* virtual */ void beginTracksRemove(int first, int last);
+
+    /* virtual */ void playlistDestroyed();
 
 protected:
     W_DECLARE_PUBLIC(WAccountPush)

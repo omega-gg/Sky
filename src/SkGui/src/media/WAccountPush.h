@@ -42,9 +42,10 @@ class SK_GUI_EXPORT WAccountPush : public QObject, public WPrivatable
 
 public:
     // NOTE: Pushes the track at index 0 of the playlist each time it changes, after registering
-    //       this device for the app.
+    //       this device for the app. The tracks removed from the playlist are removed too.
     WAccountPush(WAccount * account, WPlaylist * playlist, const QString & app,
-                 const QString & urlDevice, const QString & urlPush, QObject * parent = NULL);
+                 const QString & urlDevice, const QString & urlPush, const QString & urlRemove,
+                 QObject * parent = NULL);
 
 public: // Properties
     WPlaylist * playlist() const;
@@ -56,7 +57,8 @@ private:
     Q_PRIVATE_SLOT(d_func(), void onMoved   (const QList<int> &, int))
     Q_PRIVATE_SLOT(d_func(), void onUpdated (int))
 
-    Q_PRIVATE_SLOT(d_func(), void onPush())
+    Q_PRIVATE_SLOT(d_func(), void onPush  ())
+    Q_PRIVATE_SLOT(d_func(), void onRemove())
 
     Q_PRIVATE_SLOT(d_func(), void onDevice())
     Q_PRIVATE_SLOT(d_func(), void onPushed())
