@@ -58,6 +58,10 @@ Chromecast.
   - macOS and Linux: the versioned libraries and their links;
   - iOS: the frameworks of the slice `$mobile` picks;
   - Android: the libraries per ABI.
+  - An FFmpeg release with the same `FFmpeg_version` only reaches an app once Sky's `deploy.sh`
+    runs again: the apps' `configure.sh` copy the DLLs from `Sky/deploy`, not from `3rdparty`. A
+    stale `Sky/deploy` kept MotionMonkey on a build without the `scale_d3d11` input view fix,
+    and every 10-bit d3d11va frame failed with `0x887A0004` on an Iris Xe.
 - **TLS:** SChannel on Windows, SecureTransport on Apple, with the system's certificates;
   mbedTLS on Linux and Android, where the player passes the system's certificates as a CA file
   (`getCertificates`: the distribution's bundle on Linux, the system folder on Android gathered
