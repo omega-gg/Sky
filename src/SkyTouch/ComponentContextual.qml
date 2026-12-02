@@ -31,16 +31,18 @@ ButtonWideFull
 
     /* read */ property bool isActive: (activeIndex == index)
 
+    property int iconSize: (iconDefault) ? st.componentContextual_iconWidth : 0
+
     //---------------------------------------------------------------------------------------------
     // Settings
     //---------------------------------------------------------------------------------------------
 
     checked: (currentIndex == index)
 
-    iconWidth: (isSourceDefault) ? itemIcon.implicitWidth
+    iconWidth: (isSourceDefault) ? iconSize
                                  : itemIcon.filter.width
 
-    iconHeight: (isSourceDefault) ? itemIcon.implicitHeight
+    iconHeight: (isSourceDefault) ? iconSize
                                   : itemIcon.filter.height
 
     // NOTE: We have to provide the width and height otherwise we might have incorrect sizes
@@ -54,9 +56,10 @@ ButtonWideFull
 
     iconDefaultSize.height: getSourceHeight()
 
+    spacing: (isSourceDefault) ? 0 : st.buttonTouch_spacing
+
     icon: cover
 
-    // NOTE: Our 'icon' property hides the 'icon' role.
     iconDefault: model.icon
 
     iconFillMode: (isSourceDefault) ? SkyImage.PreserveAspectFit
@@ -65,9 +68,6 @@ ButtonWideFull
     iconAsynchronous: gui.asynchronous
 
     text: title
-
-    // NOTE: A cover row reads like a ComponentBackendFull row, aligned left after the cover.
-    spacing: (isSourceDefault) ? 0 : st.buttonTouch_spacing
 
     itemText.horizontalAlignment: (isSourceDefault) ? Text.AlignHCenter
                                                     : Text.AlignLeft

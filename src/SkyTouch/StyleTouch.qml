@@ -322,6 +322,13 @@ Style
     property int componentCompletion_margins: dp12
 //#END
 
+//#ComponentContextual
+    //---------------------------------------------------------------------------------------------
+    // ComponentContextual
+
+    property int componentContextual_iconWidth: dp24
+//#END
+
 //#ComponentBackend*
     //---------------------------------------------------------------------------------------------
     // ComponentBackend
