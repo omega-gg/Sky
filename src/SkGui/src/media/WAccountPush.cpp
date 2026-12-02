@@ -235,10 +235,7 @@ void WAccountPushPrivate::onPushed()
     }
 }
 
-/* virtual */ void WAccountPushPrivate::playlistDestroyed()
-{
-    playlist = NULL;
-}
+/* virtual */ void WAccountPushPrivate::playlistDestroyed() { playlist = NULL; }
 
 //-------------------------------------------------------------------------------------------------
 // Ctor / dtor
