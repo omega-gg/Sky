@@ -26,9 +26,14 @@
 
 // Qt includes
 #include <QTimer>
+#include <QJsonDocument>
+#include <QJsonArray>
 
 // Sk includes
+#include <WControllerNetwork>
+#include <WControllerDownload>
 #include <WControllerPlaylist>
+#include <WPlaylist>
 #include <WAccountBackend>
 
 //-------------------------------------------------------------------------------------------------
@@ -55,6 +60,29 @@ QVariantMap WAccountListPrivate::getPlaylist(const QString & id, const QString &
     playlist.insert("feed", feed);
 
     return playlist;
+}
+
+WBackendNetQuery WAccountListPrivate::getQueryRemove(WPlaylist * playlist, const QString & q) const
+{
+    if (playlist == NULL) return WBackendNetQuery();
+
+    QString source = playlist->source();
+
+    QString id = WControllerNetwork::extractUrlValue(source, "backend");
+
+    if (objects.contains(id) == false) return WBackendNetQuery();
+
+    WBackendNet * backend = wControllerPlaylist->backendFromId(id);
+
+    if (backend == NULL) return WBackendNetQuery();
+
+    QString label = WControllerNetwork::extractUrlValue(source, "label");
+
+    WBackendNetQuery query = backend->createQuery("remove", label, q);
+
+    backend->tryDelete();
+
+    return query;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -156,6 +184,39 @@ void WAccountListPrivate::onLoad()
 
     // NOTE: Creating backends processes events, so we do it after the current call.
     QTimer::singleShot(0, this, SLOT(onLoad()));
+}
+
+/* Q_INVOKABLE */ bool WAccountList::canRemove(WPlaylist * playlist) const
+{
+    Q_D(const WAccountList);
+
+    return d->getQueryRemove(playlist, QString()).isValid();
+}
+
+/* Q_INVOKABLE */ void WAccountList::removeTracks(WPlaylist          * playlist,
+                                                  const QVariantList & indexes) const
+{
+    Q_D(const WAccountList);
+
+    if (playlist == NULL) return;
+
+    QJsonArray keys;
+
+    foreach (const QVariant & index, indexes)
+    {
+        keys.append(WControllerPlaylist::cleanSource(playlist->trackSource(index.toInt())));
+    }
+
+    // NOTE: The keys are sent as a json list in 'q'.
+    QString q = QJsonDocument(keys).toJson(QJsonDocument::Compact);
+
+    WBackendNetQuery query = d->getQueryRemove(playlist, q);
+
+    if (query.isValid() == false) return;
+
+    WRemoteData * data = wControllerPlaylist->getData(query);
+
+    connect(data, SIGNAL(loaded(WRemoteData *)), data, SLOT(deleteLater()));
 }
 
 //-------------------------------------------------------------------------------------------------

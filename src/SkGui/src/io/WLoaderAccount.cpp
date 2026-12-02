@@ -86,7 +86,15 @@ void WLoaderAccountPrivate::onFinished()
 {
     Q_D(WLoaderAccount);
 
-    QNetworkReply * reply = d->account->get(data->url());
+    QString body = data->body();
+
+    QNetworkReply * reply;
+
+    if (body.isEmpty())
+    {
+         reply = d->account->get(data->url());
+    }
+    else reply = d->account->post(data->url(), body.toUtf8());
 
     QBuffer * buffer = new QBuffer;
 

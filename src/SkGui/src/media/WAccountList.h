@@ -34,6 +34,7 @@
 
 // Forward declarations
 class WAccountListPrivate;
+class WPlaylist;
 
 class SK_GUI_EXPORT WAccountList : public QObject, public WPrivatable
 {
@@ -50,6 +51,11 @@ public: // Interface
 
     // NOTE: Lists the backends that declare an account, the scripted ones log in the background.
     Q_INVOKABLE void load(const QStringList & ids);
+
+    // NOTE: An account playlist can remove its tracks when its backend scripts 'remove'.
+    Q_INVOKABLE bool canRemove(WPlaylist * playlist) const;
+
+    Q_INVOKABLE void removeTracks(WPlaylist * playlist, const QVariantList & indexes) const;
 
 signals:
     void accountsChanged();

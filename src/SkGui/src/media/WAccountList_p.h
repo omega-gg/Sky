@@ -37,6 +37,9 @@
 #include <QHash>
 #include <QStringList>
 
+// Sk includes
+#include <WBackendNet>
+
 // Private includes
 #include <private/Sk_p>
 
@@ -51,6 +54,8 @@ public:
 
 public: // Functions
     QVariantMap getPlaylist(const QString & id, const QString & title, bool feed) const;
+
+    WBackendNetQuery getQueryRemove(WPlaylist * playlist, const QString & q) const;
 
 public: // Slots
     void onLoad();
