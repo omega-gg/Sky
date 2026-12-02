@@ -131,6 +131,13 @@ It owns the decoding, so it could also serve without a QML player.
   Times are whole milliseconds and frames are 16 or 17 ms apart at 60 fps, so a frame that
   starts within 1 ms after the target counts as well. That way, a step of one frame duration
   lands on the next frame in either direction.
+- **Images:** an image (`WControllerFile::urlIsImage`) stays on screen for 10 s, as with VLC,
+  which `WBackendManager` relies on to play it as a hub.
+  - FFmpeg gives it a single frame, decoded from 0 whatever the start, and the length posted is
+    10 s.
+  - Its time runs on the clock (`holdImage`): posted every 250 ms, exact on a pause, then the end
+    or a loop at 10 s.
+  - A seek only moves that time, the frame stays.
 - **Decoding:** hardware first (d3d11va, VideoToolbox, vaapi), on the graphics API Qt renders
   with where it can (`QQuickWindow::graphicsApi`): with the Vulkan renderer, on Windows and
   Linux, the decoder is Vulkan's, and with the D3D12 renderer (Qt's MSVC kit only) it's

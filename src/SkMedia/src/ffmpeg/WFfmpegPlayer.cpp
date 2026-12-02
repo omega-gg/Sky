@@ -48,6 +48,9 @@
 #include <QStandardPaths>
 #endif
 
+// Sk includes
+#include <WControllerFile>
+
 // FFmpeg includes
 extern "C"
 {
@@ -115,6 +118,9 @@ static const int FFMPEGPLAYER_CACHE = 65536;
 // NOTE: During playback the time goes out every 250 milliseconds, as VLC's: what shows it does
 //       not need every frame.
 static const int FFMPEGPLAYER_TIME = 250;
+
+// NOTE: An image stays on screen for 10 seconds like VLC.
+static const int FFMPEGPLAYER_IMAGE = 10000;
 
 // NOTE: The frames are timed on the swaps of the window up to 100 milliseconds after the last
 //       one (in nanoseconds).
@@ -971,6 +977,10 @@ void WFfmpegPlayerPrivate::init()
 
     loop = false;
 
+    image = false;
+
+    timeImage = 0;
+
     output = WAbstractBackend::OutputMedia;
 
     session = 0;
@@ -1071,6 +1081,14 @@ void WFfmpegPlayerPrivate::init()
 //       first frame shown is the one at this time, even when the player is paused right away.
 void WFfmpegPlayerPrivate::start(int at)
 {
+    // NOTE: An image decodes its single frame, its time starts where we play it.
+    if (image)
+    {
+        timeImage = qMax(0, at);
+
+        at = 0;
+    }
+
     if (output == WAbstractBackend::OutputAudio)
     {
         if (urlAudio.isEmpty())
@@ -1497,7 +1515,13 @@ void WFfmpegPlayerPrivate::runDecode()
             continue;
         }
 
-        int time = getTime(baseVideo, timestamp);
+        int time;
+
+        if (image)
+        {
+            time = timeImage;
+        }
+        else time = getTime(baseVideo, timestamp);
 
         // NOTE: Behind the clock, a late frame is dropped before its copy from the GPU.
         if (seek == false && playing && step == false && clockValid
@@ -1602,6 +1626,13 @@ void WFfmpegPlayerPrivate::runVideo()
         {
             if (serialEnd == serial)
             {
+                if (image)
+                {
+                    if (holdImage() == false) applyEnd();
+
+                    continue;
+                }
+
                 serialEnd = -1;
 
                 // NOTE: A seek past the last frame stops at the end.
@@ -2127,7 +2158,11 @@ void WFfmpegPlayerPrivate::applyReady()
 
     qint64 duration = inputs.first()->format->duration;
 
-    if (duration != AV_NOPTS_VALUE)
+    if (image)
+    {
+        post(WFfmpegPlayer::EventLengthChanged, FFMPEGPLAYER_IMAGE);
+    }
+    else if (duration != AV_NOPTS_VALUE)
     {
         post(WFfmpegPlayer::EventLengthChanged, (int) (duration / 1000));
     }
@@ -2321,6 +2356,18 @@ bool WFfmpegPlayerPrivate::applyFrame(AVFrame * frame)
 // NOTE: Only the last seek counts: the threads drop what came before it.
 void WFfmpegPlayerPrivate::applySeek(int msec)
 {
+    // NOTE: An image keeps its frame, a seek only moves its time.
+    if (image)
+    {
+        timeImage  = msec;
+        clockValid = false;
+        timePosted = -1;
+
+        condition.wakeAll();
+
+        return;
+    }
+
     serial++;
 
     seekVideo = msec;
@@ -2359,6 +2406,55 @@ void WFfmpegPlayerPrivate::applyEnd()
     playing = false;
 
     post(WFfmpegPlayer::EventEndReached);
+}
+
+// NOTE: Returns false once the image reaches its end.
+bool WFfmpegPlayerPrivate::holdImage()
+{
+    if (clockValid)
+    {
+        timeImage = qMin(clockTime + (int) (clock.elapsed() * speed), FFMPEGPLAYER_IMAGE);
+    }
+
+    timeVideo = timeImage;
+
+    if (playing == false)
+    {
+        clockValid = false;
+
+        // NOTE: A paused image says its exact time.
+        if (timePosted != timeImage)
+        {
+            timePosted = timeImage;
+
+            post(WFfmpegPlayer::EventTimeChanged, timeImage);
+        }
+
+        condition.wait(&mutex);
+
+        return true;
+    }
+
+    if (timeImage >= FFMPEGPLAYER_IMAGE) return false;
+
+    if (clockValid == false)
+    {
+        clock.start();
+
+        clockTime  = timeImage;
+        clockValid = true;
+    }
+
+    if (timePosted == -1 || timeImage - timePosted >= FFMPEGPLAYER_TIME)
+    {
+        timePosted = timeImage;
+
+        post(WFfmpegPlayer::EventTimeChanged, timeImage);
+    }
+
+    condition.wait(&mutex, qMin(FFMPEGPLAYER_TIME, FFMPEGPLAYER_IMAGE - timeImage));
+
+    return true;
 }
 
 void WFfmpegPlayerPrivate::applyAudio()
@@ -2816,6 +2912,8 @@ void WFfmpegPlayer::setSource(const QString & url, const QString     & audio,
     d->urlAudio = audio;
 
     d->loop = loop;
+
+    d->image = WControllerFile::urlIsImage(url);
 
     QByteArray header = WFfmpegPlayerPrivate::getHeader(options);
 

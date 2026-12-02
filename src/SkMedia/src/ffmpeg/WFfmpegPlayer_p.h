@@ -191,6 +191,8 @@ public: // Functions
 
     void applyEnd();
 
+    bool holdImage();
+
     void applyAudio();
 
     void clearQueue(WFfmpegQueue & queue);
@@ -237,6 +239,10 @@ public: // Variables
     QString urlAudio;
 
     bool loop;
+
+    bool image;
+
+    int timeImage;
 
     WAbstractBackend::Output output;
 
