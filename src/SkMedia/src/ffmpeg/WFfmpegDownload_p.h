@@ -43,6 +43,7 @@
 
 // Forward declarations
 struct AVFormatContext;
+struct AVIOInterruptCB;
 struct AVIOContext;
 struct AVPacket;
 struct AVStream;
@@ -97,6 +98,10 @@ public: // Functions
 
 public: // Static functions
     static int interrupt(void * data);
+
+    static AVFormatContext * openFormat(const QString & url, const AVIOInterruptCB & callback,
+                                        const QByteArray & proxy, const QByteArray & header,
+                                        bool remote);
 
     static QByteArray getUrl(const QString & url);
 

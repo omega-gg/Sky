@@ -39,6 +39,9 @@
 
 // Sk includes
 #include <WFfmpegPlayer>
+#ifndef SK_NO_CHROMECAST
+#include <WChromecast>
+#endif
 #ifndef SK_NO_QML
 #include <WBackendYuv>
 #endif
@@ -123,6 +126,15 @@ public: // Functions
 
     void updateLoading();
 
+    void applySource();
+
+    void applyPlay(int at = 0);
+
+    void applyPause();
+    void applyStop ();
+
+    void applySeek(int msec);
+
     void clearPlayer();
     void clearActive();
 
@@ -131,6 +143,12 @@ public: // Functions
     void clearSources();
 
     WAbstractBackend::Output getOutput(WAbstractBackend::Output output);
+
+    int getVolume() const;
+
+#ifndef SK_NO_CHROMECAST
+    void createCast(const WChromecastDevice & device);
+#endif
 
 public: // Static functions
     static bool setup(void * data, int * width, int * height, int * pitches, int * lines);
@@ -147,10 +165,28 @@ public: // Slots
 
     void onFrameUpdated();
 
+#ifndef SK_NO_CHROMECAST
+    void onDeviceAdded  (const WChromecastDevice & device);
+    void onDeviceRemoved(const QString           & id);
+#endif
+
 public: // Variables
     QMutex mutex;
 
     WFfmpegPlayer * player;
+
+#ifndef SK_NO_CHROMECAST
+    WChromecastScanner * scanner;
+
+    // NOTE: The device we cast to, NULL when we play here.
+    WChromecast * cast;
+
+    // NOTE: The devices are our outputs after the default one, in the same order.
+    QList<WChromecastDevice> devices;
+#endif
+
+    QString proxyHost;
+    QString proxyPassword;
 
     int width;
     int height;

@@ -690,7 +690,7 @@ void WBackendSubtitle::setCurrentTime(int msec)
 
 int WBackendSubtitle::delay() const
 {
-    Q_D(const WBackendSubtitle); return d->currentTime;
+    Q_D(const WBackendSubtitle); return d->delay;
 }
 
 void WBackendSubtitle::setDelay(int msec)

@@ -138,7 +138,10 @@ W_DECLARE_PRIVATE_COPY(Class)    \
 #ifdef SK_VLC
 #define SK_NO_BACKENDFFMPEG
 #define SK_NO_FFMPEGPLAYER
+#define SK_NO_FFMPEGGRAPH
+#define SK_NO_FFMPEGENCODER
 #define SK_NO_FFMPEGDOWNLOAD
+#define SK_NO_FFMPEGRELAY
 #define SK_NO_MEDIADOWNLOAD
 #define SK_NO_DOWNLOADHOOKTORRENT
 #else
@@ -146,6 +149,15 @@ W_DECLARE_PRIVATE_COPY(Class)    \
 #define SK_NO_VLCPLAYER
 #define SK_NO_VLCAUDIO
 #define SK_NO_BACKENDVLC
+#endif
+
+// NOTE: The Chromecast streams through the relay.
+#ifdef SK_NO_FFMPEGRELAY
+#define SK_NO_CHROMECAST
+#endif
+
+#ifdef SK_NO_CHROMECAST
+#define SK_NO_CHROMECASTSCANNER
 #endif
 
 //-------------------------------------------------------------------------------------------------

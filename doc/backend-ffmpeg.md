@@ -18,8 +18,8 @@ be fixed from Sky.
 - Qt keeps its own FFmpeg for Qt Multimedia, untouched.
 
 The priorities are exact seeks, decoding and rendering performance, a fast start, portability,
-and clean simple code shaped like `WBackendVlc`. Everything VLC does is supported except
-Chromecast.
+and clean simple code shaped like `WBackendVlc`. Everything VLC does is supported, Chromecast
+included (see `chromecast.md`).
 
 ## Choosing the engine
 
@@ -158,7 +158,8 @@ It owns the decoding, so it could also serve without a QML player.
 - **Frames:** hardware frames come down as NV12 or P010, and `sws_scale` writes I420 straight
   into the backend's planes. Full range frames are brought to the video range of the shader.
 - **10-bit frames:** they go to 8 bits on the GPU before their copy to memory (`applyDepth`),
-  through the filter of the frame's device: `scale_d3d11` for d3d11va (our FFmpeg patches it,
+  through the filter of the frame's device, in a `WFfmpegGraph` (shared with the Chromecast
+  encoder): `scale_d3d11` for d3d11va (our FFmpeg patches it,
   see its implementation.md), `scale_d3d12` for d3d12va (patched too: unpatched, its HDR
   frames come back empty, green), `scale_vaapi` on Linux (untested yet). A 4K 10-bit frame is
   25 MB, and its copy alone took longer than a frame lasts at 60 fps; at 8 bits it's half. The
@@ -346,6 +347,5 @@ keyframe.
   D3D11. FFmpeg would decode on the device Qt's RHI renders with, and the texture would go to
   the scene graph as is, which removes the copy from the GPU, the main cost at 4K. HDR to SDR
   tone mapping in that shader. VideoToolbox to Metal would work the same way on Apple.
-- **Chromecast:** VLC's renderer discovery and casting have no FFmpeg counterpart yet.
 - **Parity:** embedded subtitle tracks, HLS/DASH variant switching on the bandwidth, a packet
   cache for backward seeks on a stream.

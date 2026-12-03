@@ -238,21 +238,11 @@ bool WFfmpegDownloadPrivate::mux(const QStringList & sources, bool remote)
 bool WFfmpegDownloadPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const QString & url,
                                                                              bool            remote)
 {
-    AVFormatContext * format = avformat_alloc_context();
+    AVIOInterruptCB callback = { interrupt, this };
 
-    format->interrupt_callback.callback = interrupt;
-    format->interrupt_callback.opaque   = this;
+    AVFormatContext * format = openFormat(url, callback, proxy, header, remote);
 
-    AVDictionary * options = NULL;
-
-    if (remote) options = WFfmpegPlayerPrivate::getOptions(proxy, header);
-
-    // NOTE: This frees the context when it fails.
-    int result = avformat_open_input(&format, getUrl(url).constData(), NULL, &options);
-
-    av_dict_free(&options);
-
-    if (result < 0) return false;
+    if (format == NULL) return false;
 
     WFfmpegDownloadInput input;
 
@@ -260,8 +250,16 @@ bool WFfmpegDownloadPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, con
 
     input.packet = av_packet_alloc();
 
-    input.video = -1;
-    input.audio = -1;
+    input.video = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
+    input.audio = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
+
+    // NOTE: A cover is a video stream to FFmpeg.
+    if (input.video != -1
+        &&
+        (format->streams[input.video]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+    {
+        input.video = -1;
+    }
 
     input.outputVideo = NULL;
     input.outputAudio = NULL;
@@ -269,21 +267,6 @@ bool WFfmpegDownloadPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, con
     input.ready = false;
 
     inputs->append(input);
-
-    if (avformat_find_stream_info(format, NULL) < 0) return false;
-
-    WFfmpegDownloadInput & item = inputs->last();
-
-    item.video = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
-    item.audio = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
-
-    // NOTE: A cover is a video stream to FFmpeg.
-    if (item.video != -1
-        &&
-        (format->streams[item.video]->disposition & AV_DISPOSITION_ATTACHED_PIC))
-    {
-        item.video = -1;
-    }
 
     return true;
 }
@@ -476,6 +459,35 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 /* static */ int WFfmpegDownloadPrivate::interrupt(void * data)
 {
     return static_cast<WFfmpegDownloadPrivate *> (data)->abort.loadRelaxed();
+}
+
+// NOTE: A remote source opens with the proxy and the header. Returns NULL when it fails.
+/* static */ AVFormatContext * WFfmpegDownloadPrivate::openFormat(const QString         & url,
+                                                                const AVIOInterruptCB & callback,
+                                                                const QByteArray      & proxy,
+                                                                const QByteArray      & header,
+                                                                bool                    remote)
+{
+    AVFormatContext * format = avformat_alloc_context();
+
+    format->interrupt_callback = callback;
+
+    AVDictionary * options = NULL;
+
+    if (remote) options = WFfmpegPlayerPrivate::getOptions(proxy, header);
+
+    // NOTE: This frees the context when it fails.
+    int result = avformat_open_input(&format, getUrl(url).constData(), NULL, &options);
+
+    av_dict_free(&options);
+
+    if (result < 0) return NULL;
+
+    if (avformat_find_stream_info(format, NULL) >= 0) return format;
+
+    avformat_close_input(&format);
+
+    return NULL;
 }
 
 /* static */ QByteArray WFfmpegDownloadPrivate::getUrl(const QString & url)

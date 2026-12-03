@@ -1,0 +1,394 @@
+# Chromecast with the FFmpeg player
+
+## Context
+With VLC, Sky casts to a Chromecast through libVLC's renderer: `WVlcEngine` discovers the devices,
+`WBackendVlc` adds them as `OutputChromecast` outputs, and VLC remuxes or transcodes the stream
+and serves it. The FFmpeg engine, the default on Qt 6, has none of this
+(`doc/backend-ffmpeg.md`: "Everything VLC does is supported except Chromecast").
+
+We add it to Sky, for every source the player reads (local files, HTTP, HLS/DASH and live,
+separate video and audio, torrent, VBML hubs and images), plus the Sky subtitle as a WebVTT track,
+which VLC never sends. The apps need no QML change: a Chromecast is a `ModelOutput` row, and
+`player.currentOutput` selects it.
+
+VLC 4 is the reference, at this revision for a later resync:
+
+| Item | Value |
+|---|---|
+| Repository | `https://code.videolan.org/videolan/vlc` (GitHub mirror `videolan/vlc`) |
+| Revision | master `046110d8488aeeefcd31f102235d7d853d252e2a` (2026-12-03) |
+| Last Chromecast change | `bcfee03e6f6f72d2e1512dd4884c5a7bafc91eed` (2026-11-24) |
+| Files | `modules/stream_out/chromecast/` (`cast.cpp`, `chromecast_ctrl.cpp`, `chromecast_communication.cpp`, `cast_channel.proto`) |
+
+To resync, diff that folder from the Chromecast revision to the new one:
+`git log bcfee03e6f..origin/master -- modules/stream_out/chromecast`.
+
+What we take from it:
+- Cast v2 over TLS on port 8009: the connection, heartbeat, receiver and media namespaces.
+- A seek restarts the stream and sends a new LOAD.
+- A live Matroska or WebM stream over a small HTTP server.
+- Copy what the device decodes, otherwise transcode, with a fallback when LOAD fails.
+
+Rules: efficient, minimal, clean and simple; reuse Sky; faithful to the codebase; casting in its
+own classes. The stream server stays protocol-agnostic, so tevolution can later use it to ask a
+local player to re-encode and forward a stream. Copy this plan to `Sky/doc/chromecast.md`.
+
+## Decisions
+- **Subtitles:** the Sky subtitle is served as a WebVTT side track (LOAD `tracks` +
+  `activeTrackIds`), so it costs no re-encode.
+- **Discovery:**
+  - our own small mDNS client over `QUdpSocket` on Windows, Linux and Android;
+  - Bonjour (`dns_sd`) on macOS and iOS, already allowed by the iOS `Info.plist`
+    (`NSBonjourServices _googlecast._tcp`).
+- **Test device:** "Room TV", picked by its friendly name in the output list.
+- **No protobuf library and no device auth:** the 6 `CastMessage` fields are encoded by hand, as
+  minimal senders do, and the payloads use `QJsonDocument`.
+- **No Range and no SEEK message:** as VLC, a seek restarts the stream and sends a new LOAD, and
+  the time is `start + receiver currentTime`.
+- **Audio:** copied when the device decodes it, otherwise AAC. Our FFmpeg has no MP3 encoder, which
+  VLC uses.
+
+## Classes (`Sky/src/SkMedia`)
+| Class | Files | Role |
+|---|---|---|
+| `WFfmpegRelay` | `src/ffmpeg/WFfmpegRelay.{h,_p.h,cpp}` | Protocol-agnostic. 1 or 2 inputs and a start time become live Matroska/WebM, copied or transcoded, or an image served as-is, plus an optional WebVTT file, all over a LAN HTTP server. |
+| `WChromecastScanner` | `src/media/WChromecastScanner.{h,_p.h,cpp}` | One per backend, alive while the outputs scan. Emits `deviceAdded(WChromecastDevice)` and `deviceRemoved(id)`. `WChromecastDevice { id, name (fn), model (md), address, port, video (ca bit 0) }`. |
+| `WChromecast` | `src/media/WChromecast.{h,_p.h,cpp}` | The Cast v2 client plus the glue to the relay. Its API mirrors `WFfmpegPlayer` (`setSource`, `play(at)`, `pause`, `stop`, `seek`, `setVolume`, `setOutput`, `setTracks`, `setQuality`, `setProxy`, `setSubtitle`), and it posts **`WFfmpegPlayer` events** filtered by session, so `WBackendFfmpeg::event()` is reused as is. |
+
+They follow the Sky conventions: `QObject + WPrivatable`, `*_p.h`, `SK_MEDIA_EXPORT`,
+`#ifndef SK_NO_<CLASS>`.
+
+## Phase 0: reuse without runtime cost
+- Promote the file-static `getHardware()` and `FFMPEGPLAYER_DEVICE` of `WFfmpegPlayer.cpp` to
+  `WFfmpegPlayerPrivate` statics.
+- Extract the track loop of `applyReady()` into `static getTracks(AVFormatContext *, video,
+  audio)`.
+- Make the open step of `WFfmpegDownloadPrivate` a static `openFormat(url, proxy, header,
+  interrupt, remote)`, shared by the download and the relay.
+- Existing helpers to reuse: `WFfmpegPlayerPrivate::getOptions`, `getHeader`, `getProxy`,
+  `getStream` (tracks and HLS variants), `getBase`, `getTime`; `WFfmpegDownloadPrivate::getUrl`,
+  `readInput`, `getPacketTime` and its earliest-packet interleave loop.
+- **Guards** in `Sk.h`:
+  - the `SK_VLC` block adds `SK_NO_FFMPEGRELAY` and `SK_NO_CHROMECAST`;
+  - `SK_NO_CHROMECAST` implies `SK_NO_CHROMECASTSCANNER`;
+  - the relay only needs `SK_NO_FFMPEGRELAY`, so tevolution can use it without Chromecast.
+- **Files:**
+  - the 3 classes go in `SkMedia/src/ffmpeg/ffmpeg.pri` and in each app's `src/ffmpeg/ffmpeg.pri`
+    (MotionMonkey, MotionBox, HelloSky, Sky-runtime, tevo, tevolution);
+  - regenerate `include/SkMedia` with `tools/includeGenerator`;
+  - no new library: QtNetwork is already linked, `dns_sd` is in libSystem, and `QJniObject` is in
+    QtCore.
+
+## Phase 1: discovery
+- **mDNS:** a `QUdpSocket` on `AnyIPv4:5353` (`ShareAddress|ReuseAddressHint`) joins
+  `224.0.0.251` on each multicast interface, or binds port 0 when 5353 is taken. It sends a PTR
+  query for `_googlecast._tcp.local` every 10 s while scanning and parses PTR, SRV, TXT
+  (`id fn md ca`) and A records, with name compression. A device goes after 3 missed rounds or a
+  goodbye (TTL 0).
+- **Android:**
+  - a `WifiManager` MulticastLock via `QJniObject` while scanning;
+  - `CHANGE_WIFI_MULTICAST_STATE` in `MotionMonkey/dist/android/qt6/AndroidManifest.xml`.
+- **Apple:** `DNSServiceBrowse`, then `DNSServiceResolve`, then `DNSServiceGetAddrInfo` (IPv4).
+  Each ref gets a `QSocketNotifier` on `DNSServiceRefSockFD`.
+- **`WBackendFfmpeg::backendSetScanOutput`:**
+  - starts or stops the scanner;
+  - adds `WBackendOutput(fn, md, OutputChromecast)`, and removes it, never while casting to it;
+  - `WBackendManager` already relays the outputs to `ModelOutput`.
+
+## Phase 2: protocol and copy mode
+**WFfmpegRelay**
+- **Serve thread:** a `QThread::create` lambda with a `QTcpServer` on `AnyIPv4:0` and a
+  `QEventLoop` (like `runAudio`). A `.cpp`-local socket class answers `GET`/`HEAD
+  /<token>/stream|subtitle.vtt|image` with `HTTP/1.0 200`, `Content-Type`,
+  `Access-Control-Allow-Origin: *` and `Connection: close`. A new stream client replaces the old
+  one.
+- **Mux thread,** one per `start()`: a stop or a new start sets `abort`, wakes the condition and
+  joins the thread. The interrupt callback makes FFmpeg return at once.
+- **Buffer (mutex + wait condition):**
+  - the header is kept, and the data with its absolute offset;
+  - a custom `AVIOContext` (64 KB, `seekable = 0`) writes into it;
+  - the writer waits beyond 2 MB ahead of what was sent, and 10 MB of sent data is kept for a
+    reconnect (as VLC);
+  - TCP backpressure paces the inputs, so a paused receiver idles them.
+- **`runMux()`:**
+  1. An image (`WControllerFile::urlIsImage`) is read into memory and served with `image/<ext>`.
+  2. Open the inputs with `openFormat` + `getOptions(proxy, getHeader(options))`, picking the
+     streams with `getStream`. It follows `output` like `WFfmpegPlayerPrivate::start`.
+  3. `avformat_seek_file(at)`, then drop the packets before the first video keyframe. That
+     keyframe is the exact `start`.
+  4. Copy a stream when its codec is allowed by `setCodecs()`: video H264, HEVC (not the
+     first-gen model "Chromecast"), VP8, VP9, 8-bit only; audio AAC (2 channels or fewer), MP3,
+     Opus, Vorbis.
+  5. Container: `webm` when every stream is VP8/VP9/Opus/Vorbis, otherwise `matroska`, with
+     `live=1` and timestamps from 0.
+  6. Post `EventReady { contentType, start, duration (-1 = live), tracks }`, then run the download
+     interleave loop. A VBML hub loops with a continuous timestamp offset.
+
+**WChromecast**
+- **Connection:**
+  - `QSslSocket` with `VerifyNone`, 4-byte big-endian framing and a hand-written `CastMessage`;
+  - the sequence is CONNECT `receiver-0`, then LAUNCH `CC1AD845`, then the `transportId` from
+    `RECEIVER_STATUS`, then CONNECT to the transport;
+  - the LAN IP comes from the socket's `localAddress()`;
+  - a PING goes every 5 s and a PONG answers each PING; a 10 s timeout posts `EventError`;
+  - `GET_STATUS` goes every 4 s while playing.
+- **`play(at)` / `seek()`:** start the relay with a new session. On `EventReady`, send LOAD with
+  the relay URL (never the loopback one), `contentType`, `streamType` BUFFERED or LIVE,
+  `duration`, `autoplay` and the subtitle track.
+- **`MEDIA_STATUS` of the current session:**
+  - the first PLAYING posts `EventPlaying` and `EventBuffering 100`, then a 250 ms timer posts
+    `EventTimeChanged(start + currentTime + elapsed)`;
+  - BUFFERING posts `EventBuffering 0`;
+  - PAUSED stops the timer;
+  - IDLE FINISHED or CANCELLED posts `EventEndReached`.
+- **Image:** 10 s on a local clock, the player's `FFMPEGPLAYER_IMAGE`.
+- **Volume:** `SET_VOLUME` on the media session, applied again after each LOAD.
+
+**WBackendFfmpeg**
+- **Transport helpers:** `setSource`, `play`, `pause`, `stop` and `seek` call `cast` or `player`.
+  They replace the direct `player->` calls in `playAt`, `playMedia`, `restart`, `backend*` and
+  `event()`.
+- **Settings:** output, quality, tracks, volume and proxy go to both objects, so the switch back is
+  in sync.
+- **`getMode()`:** returns `SourceSafe` when casting video, as `WBackendVlc::loadSources` does. It
+  is used in `loadSources`, `backendSetSource` and `backendSetOutput`.
+- **`backendSetCurrentOutput`** (as `WBackendVlc`):
+  - an `OutputVbml` output belongs to `WHookOutput`, so it's ignored when not casting;
+  - otherwise it stops the transport and creates or deletes `cast`;
+  - then it returns when nothing started, else calls `reload()` when the mode changes, or
+    `restart()` at the current time;
+  - the local frame stays cleared while casting.
+- **Torrent:** works through the same events. The relay reads `WHookTorrent`'s loopback URL
+  locally, a seek is a new Range read, and `stateLoad` from `EventTimeChanged` keeps the hook's
+  `filterStateLoad` and its resume seek working. `WAbstractHook` needs no change.
+
+## Phase 3: transcode and fallback
+- **Decode:** the player's hardware device (D3D11VA, VideoToolbox, VAAPI, Android
+  `*_mediacodec`).
+- **Copies:**
+  - **zero-copy** when the encoder takes the hardware format and no resize is needed (nvenc, amf
+    or mf on D3D11; videotoolbox; vaapi);
+  - otherwise `av_hwframe_transfer_data` to NV12, then a single `sws_scale` only when the size or
+    format changes.
+- **Encoder order:** the first one that opens is cached in a static.
+
+  | Platform | Order |
+  |---|---|
+  | Windows | `h264_nvenc`, `h264_amf`, `h264_mf`, `libopenh264` |
+  | Apple | `h264_videotoolbox`, `libopenh264` |
+  | Android | `h264_mediacodec`, `libopenh264` |
+  | Linux | `h264_vaapi` (zero-copy), `libopenh264` |
+- **Caps:**
+  - 1920x1080 on desktop, 1280x720 on mobile, on both axes: a 3840x1920 (2:1) YouTube video
+    capped by height only gave 2160x1080, which the receiver failed at every fallback level;
+  - frames dropped down to 30 fps;
+  - GOP 2 s, no B-frames, 8, 4 or 2 Mb/s by height.
+- **Audio:** decode, `swr` to stereo 48 kHz, `AVAudioFifo`, then the native `aac` at 192 kb/s.
+- **Fallback:** `LOAD_FAILED`, or IDLE ERROR before the first PLAYING, restarts with the video
+  transcoded, then with the audio too, then posts `EventError`. An audio-only device
+  (`video == false`) gets an audio-only relay.
+
+## Phase 4: subtitles
+- **Forwarding:** `WBackendManager` passes the subtitle to its backend on `subtitleChanged`, as
+  `WHookOutput` follows it. `WBackendFfmpeg` then sets it on `cast` and restarts, because the
+  tracks are fixed at LOAD.
+- **Reading:** the relay reads the URL once with FFmpeg's srt, webvtt and ass demuxers. A packet is
+  a cue (pts, duration, text). ASS is stripped of its fields and `{\...}` tags.
+- **Serving:** `subtitle.vtt` is written per session, shifted by `-start`.
+
+## Phase 5: docs
+- `Sky/doc/backend-ffmpeg.md`: remove "except Chromecast" and link the new doc.
+- `Sky/doc/chromecast.md`: this plan, then the learnings:
+  - the protocol notes and the encoder table;
+  - the source table (file, HTTP, HLS/live, video + audio, torrent, hub, image);
+  - guards, permissions, and the Windows firewall prompt for the HTTP server.
+
+Commits are local on a Sky dev branch, with no Claude trailer.
+
+## Risks
+- **Seek latency:** a seek costs a relay restart plus a LOAD, 2 to 4 s, as in VLC.
+- **Remote control:** a pause from the TV is not mirrored in the backend state.
+- **HDR:** HDR to 8-bit has no tone mapping.
+- **Weak devices:** openh264 may be too slow at 1080p, hence the 720p cap on mobile.
+- **mDNS port:** port 5353 may be taken, hence the fallback to port 0.
+- **TLS:** casting is disabled when `QSslSocket::supportsSsl()` is false.
+
+## Verification
+- **Build:** Sky and MotionMonkey (FFmpeg) with no regression in local playback, and the VLC build
+  untouched.
+- **Discovery:** "Room TV" appears within about 2 s on Windows, Android and iOS, and goes when
+  unplugged.
+- **Casting to Room TV,** for each source kind: a local MP4, YouTube (separate video + audio),
+  torrent (start while buffering, resume at a saved time), live HLS, audio-only, a VBML image
+  and a hub.
+  - Play, pause, seeks (the time matches the TV within 0.5 s), repeat, end and volume.
+  - Local to cast to local mid-play, resuming at the same time.
+- **Transcode:** an HEVC 10-bit or 4K file. The log shows the fallback chain and the encoder name,
+  cached on the next seek.
+- **Subtitles:** SRT and VTT in sync after seeks, removed with "none". `curl -I` shows the CORS
+  headers.
+- **Performance:** no scanner or relay when not casting. The local threads stop while casting. The
+  relay stays at or below about 12 MB.
+
+## Implementation
+What was built, and where it differs from the plan above.
+
+**Reuse**
+- `WFfmpegPlayerPrivate` statics: `getTracks` (the track loop of `applyReady`), `getPlatform`
+  (`FFMPEGPLAYER_DEVICE`) and `getHardware`.
+- `WFfmpegDownloadPrivate::openFormat`: the open step of `openInput`, shared with the relay. The
+  relay also takes `WFfmpegDownloadInput`, `readInput`, `getPacketTime`, `closeInputs` and the
+  earliest-packet interleave loop.
+- `WBackendSubtitle` parses the subtitle (SRT, the XML formats, any file `WLibraryItem` loads), so
+  the plan's FFmpeg subtitle demuxers are not needed. `WChromecastPrivate` reads its cues as a
+  friend, and the VTT is written again at each stream start, shifted by `-start`.
+- The receiver draws a cue on a black box by default. LOAD sends a `textTrackStyle` matching
+  `TextSubtitle` in the apps: bold Arial (`st.text_fontFamily`, sans serif when the device has
+  none), #DCDCDC with a #242424 outline, no background and no window. The size stays the
+  receiver's: its `fontScale` has no pixel reference for the apps' width / 40.
+- The Default Media Receiver draws `OUTLINE` as a soft dark halo, not the apps' 1 pixel outline.
+  It stays: the other edge types are offset or embossed shadows, and a true outline needs a
+  receiver of our own.
+- A subtitle change restarts the stream at the current time, as the tracks are fixed at LOAD.
+- A transcoded stream begins at the time asked: the relay decodes from the keyframe before it and
+  drops the frames and the audio until then. A copied stream begins on that keyframe, so a long
+  GOP goes back (2.8 s with a 10 s GOP).
+- The start is the time of the keyframe's dts, the one the relay shifts the packets by. With its pts,
+  a source with B frames put the TV time and the cues 80 ms off (H264 High 25 fps, two B frames).
+  The first keyframe of a file can start a little before 0, the cues keep that and the time shown
+  stays at 0.
+- The apps' `subtitle.delay` maps a VBML segment back to its source time (`start - timeA`). The cast
+  runs in the backend, in the source time already, so it takes no delay.
+- Until the relay gives its start, the time is the one asked. It was the previous start, so a
+  restart in between, like MotionMonkey's subtitle loading right after the cast began, went back
+  to 0.
+
+**Discovery (deviation)**
+- The mDNS client sends from a port of its own (legacy unicast, RFC 6762 6.7): the devices answer
+  that port directly. Nothing binds 5353 and nothing joins the group, so there is no port conflict,
+  no Android MulticastLock and no `CHANGE_WIFI_MULTICAST_STATE` permission.
+- A query goes out on each running multicast interface, as the default one may be a virtual
+  adapter. Windows lets the unicast answer to a multicast query through its firewall for 3 s.
+- A device that answers without SRV, TXT or A records gets asked for them on the next round. It
+  goes after 3 rounds of 3 s without an answer to the PTR query, or on a goodbye (TTL 0).
+- Apple: `DNSServiceBrowse`, `DNSServiceResolve`, then `DNSServiceGetAddrInfo`, each on a
+  `QSocketNotifier`. Not compiled yet, it needs a macOS or iOS build.
+
+**Outputs**
+- Device `i` is backend output `i + 1`, after "Default", so no output pointer is stored: a
+  `QList<WBackendOutput>` that grows moves its items.
+- Switching between local and the device at any time plays on from the current time, tested both
+  ways mid-play. Leaving the device sends a receiver STOP, and the socket outlives the cast until
+  it is written: `flush` then `abort` dropped it on TLS, and the device played its buffer on while
+  the local player resumed.
+- The scanner lives while the output list scans. When it stops, its devices go except the one we
+  cast to, which a later scan finds again by its id.
+
+**Sources (deviation)**
+- No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
+  device can't decode, so it gets the player's sources. `SourceSafe` makes the YouTube hub skip
+  its adaptive formats: a 4K video was cast as its 360p progressive stream. The rule in
+  `WBackendManager::loadMedia` stays for VLC only (`SK_VLC`), whose renderer reads one input.
+- A 4K60 AV1 YouTube stream goes through the zero copy path to 1080p30 H264 at 0.05 cores. The
+  GPU work took 3.3 s for 30 s of video, so a stream that buffers waits on the link to the
+  device: Room TV on a weak Wi-Fi took about 6.7 Mb/s.
+- An HDR source comes out gray on the device: `scale_d3d11` goes to NV12 without tone mapping,
+  as the local player shows it through the BT.709 shader.
+
+**Transcode (deviation)**
+- The decoder takes the platform device, `getHardware` tells whether it decodes that codec,
+  otherwise it decodes in software with as many threads as cores. Android uses the
+  `*_mediacodec` decoders, as the player.
+- `WFfmpegEncoder` (H264) holds the encoder and its input path, `WFfmpegGraph` a video filter
+  graph, shared with the player's `applyDepth`. The relay only decodes and muxes.
+- **Zero copy:** when the encoder takes the frames of the decoder's device, it gets a frames
+  context of that device (NV12, the output size) and the frames stay on the GPU, resized by the
+  device's filter: `scale_d3d11` (d3d11va, to `h264_nvenc`, `h264_amf` or `h264_mf`),
+  `scale_vaapi` (to `h264_vaapi`, first on Linux), `scale_vt` (to `h264_videotoolbox`). nvenc
+  registers each texture it gets, so the filter's frames need not come from the encoder's pool.
+- A memory frame, when the GPU cannot decode its stream (H264 4:4:4), is uploaded to the device
+  by the same graph (`format=nv12,hwupload,` before the filter): a copy costs less than a resize
+  on the CPU.
+- Otherwise (Android, no hardware encoder, no device) a hardware frame goes to memory with
+  `av_hwframe_transfer_data`, and `sws_scale` runs only when the size or format differs.
+- An encoder can open on the device and fail on its first frame: `h264_mf` picked Microsoft's
+  software MFT ("H264 Encoder MFT"), which has no D3D manager (80004001). The same encoder opens
+  again for memory frames then, so the header written from it stays valid. Seen on an Optimus
+  laptop where the driver ran the app on the Intel GPU: `h264_nvenc` has no encode device there,
+  `h264_amf` no runtime, and our FFmpeg has no `h264_qsv`, so it encodes on the CPU (0.75 cores
+  for 1080p).
+- Untested yet: Linux and Apple. `scale_vt` has no format option, so a 10-bit VideoToolbox frame
+  may stay P010 for an encoder that wants NV12.
+- The peak bit rate is capped at the bit rate over a second (`rc_max_rate`, `rc_buffer_size`),
+  so a link that takes the bit rate takes the stream. Without it, a busy scene spiked above it.
+- A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
+- The encoder index that opened last is kept in a static, one for memory frames and one for device
+  frames, and the next stream starts from it.
+- **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its
+  init, and `avfilter_graph_parse_ptr` initializes the filters. `WFfmpegGraph` uses the segment
+  API (parse, create the filters, set the device, apply the options, init, link), and
+  `avfilter_graph_segment_link` returns the open pads, linked to the source and sink with
+  `avfilter_link`.
+
+**Frames while casting**
+- `getFrame` and `getFrameGray` of the backend return the frame the TV shows, for a QR code scan
+  for instance, in copy and transcode modes. The device buffers far ahead of its screen (it took a
+  whole 40 s video at once), so the last frame sent is not the one shown.
+- The relay keeps the video keyframes it writes, with their time in milliseconds, up to 16 MB. A
+  call decodes the last keyframe at or before the TV time in the calling thread, with a decoder
+  opened again when the stream parameters change. Nothing runs when nobody asks.
+- In transcode mode a keyframe comes every 2 s. In copy mode it's the source GOP: a source with
+  a keyframe every 10 s gives the frame at the start of those 10 s.
+
+**Copy check (deviation from VLC)**
+- VLC copies any H264. A High 4:4:4 Predictive stream (in yuv420p) loads and plays broken frames
+  without an error, so the fallback never starts. `checkCodec` copies 8-bit 4:2:0 only, and H264
+  up to High (`profile & ~AV_PROFILE_H264_CONSTRAINED`).
+- A stream the device cannot decode may still reach PLAYING, then the device sends `ERROR` with
+  `detailedErrorCode` 104 and IDLE ERROR (seen with H264 1440p60 on Room TV). As VLC's, IDLE ERROR
+  falls back at any time, and the stream restarts at the current time once the device loaded.
+- AAC from MPEG-TS (HLS, YouTube live) is ADTS with no extradata. On a non-seekable output the
+  Matroska muxer needs the AAC config in its header ("Error parsing AAC extradata, unable to
+  determine samplerate"), so `checkCodec` transcodes that audio, about 1% of a core. Building the
+  config from the stream parameters is fragile for HE-AAC, which reports its output rate.
+- After IDLE FINISHED the media session is over: a STOP gets INVALID_MEDIA_SESSION_ID, so none
+  is sent.
+
+**Performance (Windows, 20 threads, nvenc, Room TV, sky.exe from 15 to 45 s)**
+
+| Source | Mode | CPU, memory path | CPU, zero copy | Private memory |
+|---|---|---|---|---|
+| H264 High 1080p25 | copy | 0.02 cores | 0.03 cores | 192 MB |
+| MPEG-2 1080p25 | transcode, D3D11 decode | 0.16 cores | 0.01 to 0.05 cores | 392 MB |
+| H264 High 1080p25 | local playback, no cast | 0.17 cores | | 313 MB |
+| H264 High 1440p60 | fallback, transcode to 1080p30 | 1.02 cores | 0.11 cores | 639 MB |
+| H264 High 1440p60 | local playback, no cast | 0.39 cores | | 422 MB |
+| H264 High 4:4:4 1080p | software decode, upload | | 1.53 cores | 481 MB |
+
+- Copy costs nothing and the local player is idle while casting.
+- On the memory path a resize cost the download of each frame from the GPU plus `sws_scale`
+  (`SWS_FAST_BILINEAR` did not change it). Zero copy removes both: a transcode costs less than
+  local playback.
+- With the upload, the CPU cost is the software decode of the source.
+
+**Serving**
+- The relay URL is `/<token>/<session>` for the stream and `/<token>/<session>.vtt` for the
+  subtitle, with a random token per relay. A request for another session gets a 404.
+- The serve thread owns the sockets. The mux thread waits in the AVIO write callback while it is
+  2 MB ahead of what was sent, and wakes the client with a queued call when it waits for data.
+- Windows asks once to let the app through its firewall when the relay listens: the device must
+  reach that port. Dismissing the prompt adds a Block rule for that exe, per path, so a new
+  checkout or bin folder asks again.
+- When the device cannot reach the relay, LOAD gets an IDLE status with a new media session, then
+  the receiver goes silent: no answer to GET_STATUS or SET_VOLUME until the next LOAD, which
+  returns LOAD_CANCELLED for the old one. Check the inbound rules of the exe with
+  `Get-NetFirewallApplicationFilter` (on a Public network, an allow on Private is not enough).
+- A VPN can block the LAN: no device is found, or the device cannot reach the relay. Turn it off
+  or allow local network access in it.
+
+**Builds**
+- MotionMonkey, MotionBox and Sky-runtime compile the 3 classes, `WFfmpegGraph` and
+  `WFfmpegEncoder`. HelloSky and tevolution compile them with `WFfmpegDownload`, which they did
+  not have. tevo (no QML, no `WBackendSubtitle`) defines `SK_NO_FFMPEGRELAY`, which implies
+  `SK_NO_CHROMECAST`, and compiles `WFfmpegGraph` for the player.
+- With `SK_VLC`, `Sk.h` also defines `SK_NO_FFMPEGGRAPH` and `SK_NO_FFMPEGENCODER`.

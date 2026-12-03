@@ -107,6 +107,8 @@ private:
     Q_PRIVATE_SLOT(d_func(), void onQueryCompleted())
 
     Q_PRIVATE_SLOT(d_func(), void onLoaded(const QList<WBackendSubtitleData> &))
+
+    friend class WChromecastPrivate;
 };
 
 #include <private/WBackendSubtitle_p>

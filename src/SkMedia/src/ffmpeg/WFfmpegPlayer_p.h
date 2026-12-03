@@ -39,6 +39,9 @@
 #include <QQueue>
 #include <QElapsedTimer>
 
+// Sk includes
+#include <WFfmpegGraph>
+
 // Private includes
 #include <private/Sk_p>
 
@@ -51,6 +54,7 @@ struct AVFormatContext;
 struct AVIOContext;
 struct AVStream;
 struct AVCodecParameters;
+struct AVCodec;
 struct AVCodecContext;
 struct AVBufferRef;
 struct AVPacket;
@@ -185,8 +189,6 @@ public: // Functions
 
     AVFrame * applyDepth(AVFrame * frame);
 
-    void createDepth(AVFrame * frame, const char * filter);
-
     void applySeek(int msec);
 
     void applyEnd();
@@ -223,6 +225,15 @@ public: // Static functions
     static int getStream(AVFormatContext * format, int type, int id, int related, int quality);
 
     static QString getName(AVStream * stream, int index);
+
+    static void getTracks(QList<WBackendTrack> * tracks, AVFormatContext * format, bool video,
+                                                                                  bool audio);
+
+#ifndef Q_OS_ANDROID
+    static int getPlatform();
+
+    static int getHardware(const AVCodec * decoder, int type);
+#endif
 
 #ifdef Q_OS_LINUX
     static QByteArray getCertificates();
@@ -343,9 +354,7 @@ public: // Variables
     AVFrame * frameDepth;
 
     // NOTE: The GPU filter of the frames of more than 8 bits, for one frames context.
-    AVFilterGraph   * graph;
-    AVFilterContext * filterIn;
-    AVFilterContext * filterOut;
+    WFfmpegGraph graph;
 
     void * graphFrames;
 

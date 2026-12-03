@@ -72,6 +72,10 @@ protected: // WAbstractBackend reimplementation
     /* virtual */ void backendSetVideo(int index);
     /* virtual */ void backendSetAudio(int index);
 
+    /* virtual */ void backendSetScanOutput(bool enabled);
+
+    /* virtual */ void backendSetCurrentOutput(const WBackendOutput * output);
+
     /* virtual */ void backendSetAdjust(const WBackendAdjust & adjust);
 
     /* virtual */ void backendSetSize(const QSizeF & size);

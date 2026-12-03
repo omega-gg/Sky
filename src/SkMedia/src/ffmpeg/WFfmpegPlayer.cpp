@@ -219,23 +219,6 @@ static AVHWDeviceType getDevice()
     return AV_HWDEVICE_TYPE_NONE;
 }
 
-// NOTE: The hardware format of a decoder on a device type, none without such a device.
-static AVPixelFormat getHardware(const AVCodec * decoder, AVHWDeviceType type)
-{
-    for (int i = 0; decoder; i++)
-    {
-        const AVCodecHWConfig * config = avcodec_get_hw_config(decoder, i);
-
-        if (config == NULL) break;
-
-        if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
-            &&
-            config->device_type == type) return config->pix_fmt;
-    }
-
-    return AV_PIX_FMT_NONE;
-}
-
 #endif
 
 static AVSampleFormat getSampleFormat(QAudioFormat::SampleFormat format)
@@ -1056,10 +1039,6 @@ void WFfmpegPlayerPrivate::init()
     frameSoftware = av_frame_alloc();
     frameDepth    = av_frame_alloc();
 
-    graph     = NULL;
-    filterIn  = NULL;
-    filterOut = NULL;
-
     graphFrames = NULL;
 
     scale    = NULL;
@@ -1185,7 +1164,7 @@ void WFfmpegPlayerPrivate::clear()
 
     scale = NULL;
 
-    avfilter_graph_free(&graph);
+    graph.clear();
 
     graphFrames = NULL;
 
@@ -2010,7 +1989,7 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
         {
             AVHWDeviceType type = types[i];
 
-            AVPixelFormat format = getHardware(decoderHardware, type);
+            AVPixelFormat format = (AVPixelFormat) getHardware(decoderHardware, type);
 
             if (format == AV_PIX_FMT_NONE) continue;
 
@@ -2108,46 +2087,16 @@ void WFfmpegPlayerPrivate::applyReady()
 
     condition.wakeAll();
 
-    // NOTE: A track is a stream of its input, its id is the stream index.
     QList<WBackendTrack> tracks;
 
     int trackVideo = -1;
     int trackAudio = -1;
 
-    int countVideo = 0;
-    int countAudio = 0;
-
     foreach (WFfmpegInput * input, inputs)
     {
-        AVFormatContext * format = input->format;
+        if (input->format == NULL) continue;
 
-        if (format == NULL) continue;
-
-        for (unsigned int i = 0; i < format->nb_streams; i++)
-        {
-            AVStream * stream = format->streams[i];
-
-            AVMediaType type = stream->codecpar->codec_type;
-
-            if (input->video
-                &&
-                type == AVMEDIA_TYPE_VIDEO
-                &&
-                (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) == 0)
-            {
-                countVideo++;
-
-                tracks.append(WBackendTrack(i, WAbstractBackend::TrackVideo,
-                                            getName(stream, countVideo)));
-            }
-            else if (input->audio && type == AVMEDIA_TYPE_AUDIO)
-            {
-                countAudio++;
-
-                tracks.append(WBackendTrack(i, WAbstractBackend::TrackAudio,
-                                            getName(stream, countAudio)));
-            }
-        }
+        getTracks(&tracks, input->format, input->video, input->audio);
 
         if (input->indexVideo != -1) trackVideo = input->indexVideo;
         if (input->indexAudio != -1) trackAudio = input->indexAudio;
@@ -2526,74 +2475,15 @@ AVFrame * WFfmpegPlayerPrivate::applyDepth(AVFrame * frame)
     {
         graphFrames = context;
 
-        createDepth(frame, filter);
-    }
-
-    if (graph == NULL
-        ||
-        av_buffersrc_add_frame_flags(filterIn, frame, AV_BUFFERSRC_FLAG_KEEP_REF) < 0
-        ||
-        av_buffersink_get_frame(filterOut, frameDepth) < 0) return frame;
-
-    return frameDepth;
-}
-
-void WFfmpegPlayerPrivate::createDepth(AVFrame * frame, const char * filter)
-{
-    avfilter_graph_free(&graph);
-
-    graph = avfilter_graph_alloc();
-
-    filterIn = avfilter_graph_alloc_filter(graph, avfilter_get_by_name("buffer"), "in");
-
-    AVBufferSrcParameters * source = av_buffersrc_parameters_alloc();
-
-    source->format = frame->format;
-
-    source->width  = frame->width;
-    source->height = frame->height;
-
-    source->time_base = av_make_q(baseVideo.num, baseVideo.den);
-
-    source->hw_frames_ctx = frame->hw_frames_ctx;
-
-    int result = av_buffersrc_parameters_set(filterIn, source);
-
-    av_free(source);
-
-    AVFilterInOut * inputs  = avfilter_inout_alloc();
-    AVFilterInOut * outputs = avfilter_inout_alloc();
-
-    if (result >= 0
-        &&
-        avfilter_init_dict(filterIn, NULL) >= 0
-        &&
-        avfilter_graph_create_filter(&filterOut, avfilter_get_by_name("buffersink"), "out",
-                                     NULL, NULL, graph) >= 0)
-    {
-        outputs->name       = av_strdup("in");
-        outputs->filter_ctx = filterIn;
-
-        inputs->name       = av_strdup("out");
-        inputs->filter_ctx = filterOut;
-
-        if (avfilter_graph_parse_ptr(graph, filter, &inputs, &outputs, NULL) >= 0
-            &&
-            avfilter_graph_config(graph, NULL) >= 0)
+        if (graph.create(frame, filter) == false)
         {
-            avfilter_inout_free(&inputs);
-            avfilter_inout_free(&outputs);
-
-            return;
+            qWarning("WFfmpegPlayerPrivate::applyDepth: Cannot bring the frames to 8 bits.");
         }
     }
 
-    avfilter_inout_free(&inputs);
-    avfilter_inout_free(&outputs);
+    if (graph.apply(frame, frameDepth) == false) return frame;
 
-    avfilter_graph_free(&graph);
-
-    qWarning("WFfmpegPlayerPrivate::createDepth: Cannot bring the frames to 8 bits.");
+    return frameDepth;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2811,6 +2701,74 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
     return "Track " + QString::number(index);
 }
+
+// NOTE: A track is a stream of its input, its id is the stream index. The names count on from the
+//       tracks of that type in the list.
+/* static */ void WFfmpegPlayerPrivate::getTracks(QList<WBackendTrack> * tracks,
+                                                  AVFormatContext * format, bool video, bool audio)
+{
+    int countVideo = 0;
+    int countAudio = 0;
+
+    foreach (const WBackendTrack & track, *tracks)
+    {
+        if (track.type == WAbstractBackend::TrackVideo) countVideo++;
+        else                                            countAudio++;
+    }
+
+    for (unsigned int i = 0; i < format->nb_streams; i++)
+    {
+        AVStream * stream = format->streams[i];
+
+        AVMediaType type = stream->codecpar->codec_type;
+
+        if (video
+            &&
+            type == AVMEDIA_TYPE_VIDEO
+            &&
+            (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) == 0)
+        {
+            countVideo++;
+
+            tracks->append(WBackendTrack(i, WAbstractBackend::TrackVideo,
+                                         getName(stream, countVideo)));
+        }
+        else if (audio && type == AVMEDIA_TYPE_AUDIO)
+        {
+            countAudio++;
+
+            tracks->append(WBackendTrack(i, WAbstractBackend::TrackAudio,
+                                         getName(stream, countAudio)));
+        }
+    }
+}
+
+#ifndef Q_OS_ANDROID
+
+// NOTE: The decoding device of the platform.
+/* static */ int WFfmpegPlayerPrivate::getPlatform()
+{
+    return FFMPEGPLAYER_DEVICE;
+}
+
+// NOTE: The hardware format of a decoder on a device type, none without such a device.
+/* static */ int WFfmpegPlayerPrivate::getHardware(const AVCodec * decoder, int type)
+{
+    for (int i = 0; decoder; i++)
+    {
+        const AVCodecHWConfig * config = avcodec_get_hw_config(decoder, i);
+
+        if (config == NULL) break;
+
+        if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
+            &&
+            config->device_type == type) return config->pix_fmt;
+    }
+
+    return AV_PIX_FMT_NONE;
+}
+
+#endif
 
 #ifdef Q_OS_LINUX
 

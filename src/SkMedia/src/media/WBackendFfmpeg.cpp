@@ -55,6 +55,10 @@ WBackendFfmpegPrivate::WBackendFfmpegPrivate(WBackendFfmpeg * p) : WAbstractBack
 {
     delete player;
 
+#ifndef SK_NO_CHROMECAST
+    delete cast;
+#endif
+
     sws_freeContext(scale);
 }
 
@@ -65,6 +69,11 @@ void WBackendFfmpegPrivate::init()
     Q_Q(WBackendFfmpeg);
 
     player = new WFfmpegPlayer;
+
+#ifndef SK_NO_CHROMECAST
+    scanner = NULL;
+    cast    = NULL;
+#endif
 
     width  = -1;
     height = -1;
@@ -106,6 +115,13 @@ void WBackendFfmpegPrivate::init()
     method = meta->method(meta->indexOfMethod("onFrameUpdated()"));
 
     player->setBackend(q, setup, lock, unlock);
+
+#ifndef SK_NO_CHROMECAST
+    QObject::connect(q, &WAbstractBackend::subtitleChanged, q, [this]
+    {
+        if (cast) cast->setSubtitle(subtitle);
+    });
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -185,6 +201,10 @@ void WBackendFfmpegPrivate::applySources(const WMediaReply * reply, bool play)
 
         player->setOutput(closestOutput);
 
+#ifndef SK_NO_CHROMECAST
+        if (cast) cast->setOutput(closestOutput);
+#endif
+
         if (play) playMedia();
     }
     else
@@ -241,18 +261,18 @@ void WBackendFfmpegPrivate::playAt(int time)
 {
     if (live)
     {
-         player->play();
+         applyPlay();
     }
-    else player->play(time);
+    else applyPlay(time);
 
-    if (state == WAbstractBackend::StatePaused) player->pause();
+    if (state == WAbstractBackend::StatePaused) applyPause();
 }
 
 void WBackendFfmpegPrivate::playMedia()
 {
     Q_Q(WBackendFfmpeg);
 
-    player->setSource(currentMedia, currentAudio, options, loop);
+    applySource();
 
     q->setOutputActive (closestOutput);
     q->setQualityActive(closestQuality);
@@ -284,7 +304,7 @@ void WBackendFfmpegPrivate::restart()
 
     onFrameUpdated();
 
-    player->setSource(currentMedia, currentAudio, options, loop);
+    applySource();
 
     if (state == WAbstractBackend::StatePlaying || state == WAbstractBackend::StatePaused)
     {
@@ -343,6 +363,79 @@ void WBackendFfmpegPrivate::updateLoading()
          q->setStateLoad(WAbstractBackend::StateLoadStarting);
     }
     else q->setStateLoad(WAbstractBackend::StateLoadResuming);
+}
+
+//-------------------------------------------------------------------------------------------------
+
+// NOTE: The transport is the Chromecast we cast to, otherwise the player.
+void WBackendFfmpegPrivate::applySource()
+{
+#ifndef SK_NO_CHROMECAST
+    if (cast)
+    {
+        cast->setSource(currentMedia, currentAudio, options, loop);
+
+        return;
+    }
+#endif
+
+    player->setSource(currentMedia, currentAudio, options, loop);
+}
+
+void WBackendFfmpegPrivate::applyPlay(int at)
+{
+#ifndef SK_NO_CHROMECAST
+    if (cast)
+    {
+        cast->play(at);
+
+        return;
+    }
+#endif
+
+    player->play(at);
+}
+
+void WBackendFfmpegPrivate::applyPause()
+{
+#ifndef SK_NO_CHROMECAST
+    if (cast)
+    {
+        cast->pause();
+
+        return;
+    }
+#endif
+
+    player->pause();
+}
+
+void WBackendFfmpegPrivate::applyStop()
+{
+#ifndef SK_NO_CHROMECAST
+    if (cast)
+    {
+        cast->stop();
+
+        return;
+    }
+#endif
+
+    player->stop();
+}
+
+void WBackendFfmpegPrivate::applySeek(int msec)
+{
+#ifndef SK_NO_CHROMECAST
+    if (cast)
+    {
+        cast->seek(msec);
+
+        return;
+    }
+#endif
+
+    player->seek(msec);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -425,6 +518,38 @@ WAbstractBackend::Output WBackendFfmpegPrivate::getOutput(WAbstractBackend::Outp
     }
     else return output;
 }
+
+// NOTE: As VLC, we don't want the volume to lower too quickly for human ears.
+int WBackendFfmpegPrivate::getVolume() const
+{
+    return qRound(qPow(volume, 0.6) * 100);
+}
+
+#ifndef SK_NO_CHROMECAST
+
+// NOTE: The Chromecast takes the settings of the player.
+void WBackendFfmpegPrivate::createCast(const WChromecastDevice & device)
+{
+    Q_Q(WBackendFfmpeg);
+
+    cast = new WChromecast(device, q);
+
+    cast->setBackend(q);
+
+    cast->setOutput(closestOutput);
+
+    cast->setQuality(WAbstractBackend::qualityToString(quality).toInt());
+
+    cast->setTracks(trackVideo, trackAudio);
+
+    cast->setVolume(getVolume());
+
+    if (proxyHost.isEmpty() == false) cast->setProxy(proxyHost, proxyPassword);
+
+    cast->setSubtitle(subtitle);
+}
+
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Static private functions
@@ -592,6 +717,50 @@ void WBackendFfmpegPrivate::onFrameUpdated()
     q->applyFrame();
 }
 
+#ifndef SK_NO_CHROMECAST
+
+// NOTE: A device we kept while casting to it comes back as it is.
+void WBackendFfmpegPrivate::onDeviceAdded(const WChromecastDevice & device)
+{
+    for (int i = 0; i < devices.count(); i++)
+    {
+        if (devices.at(i).id != device.id) continue;
+
+        devices[i] = device;
+
+        return;
+    }
+
+    Q_Q(WBackendFfmpeg);
+
+    devices.append(device);
+
+    q->addOutput(WBackendOutput(device.name, WAbstractBackend::OutputChromecast));
+}
+
+void WBackendFfmpegPrivate::onDeviceRemoved(const QString & id)
+{
+    Q_Q(WBackendFfmpeg);
+
+    for (int i = 0; i < devices.count(); i++)
+    {
+        if (devices.at(i).id != id) continue;
+
+        const WBackendOutput * output = q->outputPointerAt(i + 1);
+
+        // NOTE: We keep the device we cast to.
+        if (output == q->currentOutputPointer()) return;
+
+        devices.removeAt(i);
+
+        q->removeOutput(output);
+
+        return;
+    }
+}
+
+#endif
+
 //=================================================================================================
 // WBackendFfmpeg
 //=================================================================================================
@@ -613,7 +782,14 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->clearReply();
 
-    d->player->setProxy(host + ':' + QString::number(port), password);
+    d->proxyHost     = host + ':' + QString::number(port);
+    d->proxyPassword = password;
+
+    d->player->setProxy(d->proxyHost, password);
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setProxy(d->proxyHost, password);
+#endif
 
     d->clearSources();
 }
@@ -624,7 +800,14 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->clearReply();
 
+    d->proxyHost     = QString();
+    d->proxyPassword = QString();
+
     d->player->clearProxy();
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->clearProxy();
+#endif
 
     d->clearSources();
 }
@@ -656,7 +839,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     {
         d->clearPlayer();
 
-        d->player->stop();
+        d->applyStop();
 
         d->clearActive();
     }
@@ -664,7 +847,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     {
         d->clearPlayer();
 
-        d->player->stop();
+        d->applyStop();
 
         d->clearActive();
 
@@ -702,9 +885,9 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     }
     else if (d->frameFreeze && d->currentTime != -1)
     {
-         d->player->play(d->currentTime);
+         d->applyPlay(d->currentTime);
     }
-    else d->player->play();
+    else d->applyPlay();
 
     return true;
 }
@@ -714,7 +897,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(WBackendFfmpeg);
 
-    d->player->pause();
+    d->applyPause();
 
     return true;
 }
@@ -725,7 +908,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->clearPlayer();
 
-    d->player->stop();
+    d->applyStop();
 
     d->clearActive();
 
@@ -734,12 +917,17 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
 //-------------------------------------------------------------------------------------------------
 
-/* virtual */ void WBackendFfmpeg::backendSetVolume(qreal volume)
+/* virtual */ void WBackendFfmpeg::backendSetVolume(qreal)
 {
     Q_D(WBackendFfmpeg);
 
-    // NOTE: As VLC, we don't want the volume to lower too quickly for human ears.
-    d->player->setVolume(qRound(qPow(volume, 0.6) * 100));
+    int percent = d->getVolume();
+
+    d->player->setVolume(percent);
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setVolume(percent);
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -751,6 +939,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     d->clearMedia ();
     d->clearPlayer();
     d->clearActive();
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->stop();
+#endif
 
     d->player->deletePlayer();
 
@@ -766,7 +958,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(WBackendFfmpeg);
 
-    d->player->seek(msec);
+    d->applySeek(msec);
 
     if (d->stateLoad != StateLoadDefault) return;
 
@@ -808,6 +1000,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->player->setOutput(output);
 
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setOutput(output);
+#endif
+
     setOutputActive(output);
 
     d->restart();
@@ -833,11 +1029,17 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     // NOTE: The default quality has no height, so it gives 0: the highest. The tracks of a variant
     //       list follow the quality, we forget the ones picked.
-    if (d->player->setQuality(qualityToString(quality).toInt()))
+    int height = qualityToString(quality).toInt();
+
+    if (d->player->setQuality(height))
     {
         d->trackVideo = -1;
         d->trackAudio = -1;
     }
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setQuality(height);
+#endif
 
     d->restart();
 }
@@ -868,6 +1070,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(WBackendFfmpeg);
 
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setTracks(id, trackAudio());
+#endif
+
     if (d->player->setTracks(id, trackAudio()) && id != d->streamVideo) d->restart();
 }
 
@@ -875,7 +1081,78 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(WBackendFfmpeg);
 
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setTracks(trackVideo(), id);
+#endif
+
     if (d->player->setTracks(trackVideo(), id) && id != d->streamAudio) d->restart();
+}
+
+//-------------------------------------------------------------------------------------------------
+
+// NOTE: The scanner lives while we scan. Its devices go when it stops, except the one we cast to.
+/* virtual */ void WBackendFfmpeg::backendSetScanOutput(bool enabled)
+{
+#ifdef SK_NO_CHROMECAST
+    Q_UNUSED(enabled);
+#else
+    Q_D(WBackendFfmpeg);
+
+    if (enabled)
+    {
+        d->scanner = new WChromecastScanner(this);
+
+        connect(d->scanner, &WChromecastScanner::deviceAdded, this,
+                [d](const WChromecastDevice & device) { d->onDeviceAdded(device); });
+
+        connect(d->scanner, &WChromecastScanner::deviceRemoved, this,
+                [d](const QString & id) { d->onDeviceRemoved(id); });
+
+        return;
+    }
+
+    delete d->scanner;
+
+    d->scanner = NULL;
+
+    for (int i = d->devices.count() - 1; i >= 0; i--)
+    {
+        d->onDeviceRemoved(d->devices.at(i).id);
+    }
+#endif
+}
+
+// NOTE: Another output plays the source again from the current time, as VLC does. The relay
+//       takes the same sources as the player, so they don't load again.
+/* virtual */ void WBackendFfmpeg::backendSetCurrentOutput(const WBackendOutput * output)
+{
+#ifdef SK_NO_CHROMECAST
+    Q_UNUSED(output);
+#else
+    Q_D(WBackendFfmpeg);
+
+    int index = indexOutput(output) - 1;
+
+    const WChromecastDevice * device = NULL;
+
+    if (index >= 0 && index < d->devices.count()) device = &(d->devices.at(index));
+
+    if (d->cast == NULL && device == NULL) return;
+
+    if (d->cast)
+    {
+        delete d->cast;
+
+        d->cast = NULL;
+    }
+    else d->player->stop();
+
+    if (device) d->createCast(*device);
+
+    if (d->currentMedia.isEmpty() || hasStarted() == false) return;
+
+    d->restart();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1018,6 +1295,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(const WBackendFfmpeg);
 
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) return d->cast->getFrame();
+#endif
+
     if (d->frameWidth == -1)
     {
         return QImage();
@@ -1028,6 +1309,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 /* virtual */ QImage WBackendFfmpeg::backendGetFrameGray() const
 {
     Q_D(const WBackendFfmpeg);
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) return d->cast->getFrameGray();
+#endif
 
     if (d->frameWidth == -1) return QImage();
 
@@ -1097,7 +1382,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
         d->playing = true;
 
-        if (d->state == StateStopped) d->player->pause();
+        if (d->state == StateStopped) d->applyPause();
 
         return true;
     }
@@ -1142,13 +1427,22 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
         if (d->playing == false) return true;
 
-        // NOTE: The frame of this time comes right after it.
+        // NOTE: The frame of this time comes right after it, a Chromecast has none for us.
         if (d->started == false)
         {
             d->started = true;
-            d->active  = true;
 
             d->frameFreeze = false;
+
+#ifndef SK_NO_CHROMECAST
+            if (d->cast)
+            {
+                d->onFrameUpdated();
+            }
+            else d->active = true;
+#else
+            d->active = true;
+#endif
         }
 
         setStateLoad(StateLoadDefault);
@@ -1170,9 +1464,9 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
             // NOTE: We repeat at the lowest level possible, instead of relying on the WPlayer.
             if (d->repeat)
             {
-                d->player->seek(0);
+                d->applySeek(0);
 
-                d->player->play();
+                d->applyPlay();
 
                 return true;
             }
