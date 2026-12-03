@@ -162,10 +162,10 @@ every 3 s (`CAST peek`).
 
 **Status**
 - Tested on Room TV (model "Chromecast", no HEVC), Windows with nvenc: copy, transcode and its
-  fallback, the zero copy and upload paths, YouTube (4K60 AV1, separate video and audio), a local
-  HLS master and its quality, subtitles in sync after seeks, a switch both ways mid-play, the scan
-  stopping while casting, a takeover, a STOP from another sender, a cover, an audio layout change,
-  50 fps, and the frames while casting.
+  fallback, the zero copy and upload paths, the memory path of a 4:4:4 source, YouTube (4K60 AV1,
+  separate video and audio), a local HLS master and its quality, subtitles in sync after seeks, a
+  switch both ways mid-play, the scan stopping while casting, a takeover, a STOP from another
+  sender, a cover, an audio layout change, 50 fps, and the frames while casting.
 - Not tested yet: torrent, VBML hubs and images, live streams, a lost connection (the TV off),
   the memory path of a full range or RGB source, Android, iOS, macOS and Linux.
 
@@ -181,8 +181,10 @@ every 3 s (`CAST peek`).
 - The Apple discovery is not compiled yet.
 - `WBackendManager` crashes when an output goes while it's added: `onOutputAdded` appends the
   output after `addOutput` emits, so a scan stopped from the count change (`outputsChanged`)
-  takes an index it doesn't have. It predates the Chromecast work. The test stops its scan once
-  the output is added.
+  takes an index it doesn't have. `WAbstractBackend::addOutput` isn't re-entrant either: after
+  its emits, it restores `currentOutput` to the index it just lost. Reserving the manager's slot
+  stops the crash, but the cast stalls. It predates the Chromecast work. The test stops its scan
+  once the output is added.
 
 ## Notes
 The decisions, measurements and fixes behind the design, by area.
