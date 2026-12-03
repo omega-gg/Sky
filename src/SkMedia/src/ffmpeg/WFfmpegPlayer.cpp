@@ -236,6 +236,28 @@ static AVPixelFormat getHardware(const AVCodec * decoder, AVHWDeviceType type)
     return AV_PIX_FMT_NONE;
 }
 
+// NOTE: The hardware format of a decoder on a device of that type, none without it. The device
+//       stays from a source to the next one, creating and releasing it is slow.
+static AVPixelFormat applyDevice(const AVCodec * decoder, AVHWDeviceType type,
+                                 AVBufferRef ** device)
+{
+    AVPixelFormat format = getHardware(decoder, type);
+
+    if (format == AV_PIX_FMT_NONE) return format;
+
+    if (*device && ((AVHWDeviceContext *) (*device)->data)->type != type)
+    {
+        av_buffer_unref(device);
+    }
+
+    if (*device == NULL && av_hwdevice_ctx_create(device, type, NULL, NULL, 0) < 0)
+    {
+        return AV_PIX_FMT_NONE;
+    }
+
+    return format;
+}
+
 #endif
 
 static AVSampleFormat getSampleFormat(QAudioFormat::SampleFormat format)
@@ -1994,23 +2016,9 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 
         for (int i = 0; i < 2; i++)
         {
-            AVHWDeviceType type = types[i];
-
-            AVPixelFormat format = getHardware(decoderHardware, type);
+            AVPixelFormat format = applyDevice(decoderHardware, types[i], &device);
 
             if (format == AV_PIX_FMT_NONE) continue;
-
-            // NOTE: The device stays from a source to the next one, creating and releasing it is
-            //       slow.
-            if (device && ((AVHWDeviceContext *) device->data)->type != type)
-            {
-                av_buffer_unref(&device);
-            }
-
-            if (device == NULL && av_hwdevice_ctx_create(&device, type, NULL, NULL, 0) < 0)
-            {
-                continue;
-            }
 
             formatHardware = format;
 
@@ -2770,16 +2778,11 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
 #ifndef Q_OS_ANDROID
 
-// NOTE: The device of the platform, when the decoder decodes on it. It stays from a stream to the
-//       next one, creating and releasing it is slow.
+// NOTE: The device of the platform, when the decoder decodes on it.
 /* static */ bool
 WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder, AVBufferRef ** device)
 {
-    if (getHardware(decoder, FFMPEGPLAYER_DEVICE) == AV_PIX_FMT_NONE) return false;
-
-    if (*device) return true;
-
-    return (av_hwdevice_ctx_create(device, FFMPEGPLAYER_DEVICE, NULL, NULL, 0) >= 0);
+    return (applyDevice(decoder, FFMPEGPLAYER_DEVICE, device) != AV_PIX_FMT_NONE);
 }
 
 #endif

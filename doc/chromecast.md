@@ -130,17 +130,18 @@ They follow the Sky conventions: `QObject + WPrivatable`, `*_p.h`, `SK_MEDIA_EXP
   - the sequence is CONNECT `receiver-0`, then LAUNCH `CC1AD845`, then the `transportId` from
     `RECEIVER_STATUS`, then CONNECT to the transport;
   - the LAN IP comes from the socket's `localAddress()`;
-  - a PING goes every 5 s and a PONG answers each PING; a 10 s timeout posts `EventError`;
-  - `GET_STATUS` goes every 4 s while playing.
+  - a PING goes every 5 s and a PONG answers each PING; a 15 s timeout posts `EventError`;
+  - `GET_STATUS` goes with each PING while a media session is bound.
 - **`play(at)` / `seek()`:** start the relay with a new session. On `EventReady`, send LOAD with
   the relay URL (never the loopback one), `contentType`, `streamType` BUFFERED or LIVE,
   `duration`, `autoplay` and the subtitle track.
 - **`MEDIA_STATUS` of the current session:**
-  - the first PLAYING posts `EventPlaying` and `EventBuffering 100`, then a 250 ms timer posts
+  - `EventPlaying` goes out when the relay is ready, PLAYING starts a 250 ms timer that posts
     `EventTimeChanged(start + currentTime + elapsed)`;
-  - BUFFERING posts `EventBuffering 0`;
+  - BUFFERING stops the timer and posts `EventBuffering 0`, so the time keeps the state;
   - PAUSED stops the timer;
-  - IDLE FINISHED or CANCELLED posts `EventEndReached`.
+  - IDLE ERROR falls back, any other reason (FINISHED, CANCELLED, INTERRUPTED: another sender
+    stopped it) posts `EventEndReached`.
 - **Image:** 10 s on a local clock, the player's `FFMPEGPLAYER_IMAGE`.
 - **Volume:** `SET_VOLUME` on the media session, applied again after each LOAD.
 
@@ -351,7 +352,15 @@ What was built, and where it differs from the plan above.
   resampler gives what it buffered only with new input, a call without input flushes its filter.
 - At the end of a file the decoders are drained before the encoders, a threaded or hardware
   decoder holds its last frames.
-- A separate audio source without an audio stream is closed, so the video plays alone.
+- A separate audio source without an audio stream is closed, so the video plays alone. A cover
+  (an MP3 or M4A picture) is not a video, as in the download.
+- A GPU that cannot decode a codec its decoder takes (AV1 on a GTX 10xx) fails the first packet:
+  the decoder opens again in software and takes that packet, as the player's `applySoftware`.
+  The device goes as well, after a GPU reset the next stream creates a new one.
+- An AV1 file from SVT-AV1 (preset 10, 1080p30) removes the D3D11 device (887a0005) on the
+  nvenc zero copy path of the RTX A1000: the first stream fails, the next one falls back to
+  software on the dead device and plays, with `h264_mf` on memory frames. The cause is not known
+  yet, the local player plays that file without an error.
 - A new audio layout or rate (a live stream that switches between 5.1 and stereo) makes the
   resampler refuse the frame with `AVERROR_INPUT_CHANGED`: `swr_close` lets it take the new one.
 - **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its

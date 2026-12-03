@@ -272,18 +272,10 @@ void WChromecastPrivate::startRelay(int at)
     start = at;
 
     started = true;
-    ready   = false;
-    loaded  = false;
-
-    clocking = false;
 
     currentTime = 0;
 
-    requestLoad = 0;
-
-    media = -1;
-
-    timerTime.stop();
+    clearMedia();
 
     relay->setTranscode((transcode > 0), (transcode > 1));
 
@@ -297,8 +289,14 @@ void WChromecastPrivate::clear()
     if (media != -1) sendMedia("STOP");
 
     started = false;
-    ready   = false;
-    loaded  = false;
+
+    clearMedia();
+}
+
+void WChromecastPrivate::clearMedia()
+{
+    ready  = false;
+    loaded = false;
 
     clocking = false;
 
@@ -307,6 +305,16 @@ void WChromecastPrivate::clear()
     media = -1;
 
     timerTime.stop();
+}
+
+// NOTE: The connection is gone, nothing goes to the device anymore.
+void WChromecastPrivate::clearConnection()
+{
+    timerBeat.stop();
+
+    media = -1;
+
+    post(WFfmpegPlayer::EventError);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -418,6 +426,15 @@ void WChromecastPrivate::sendLoad()
     requestLoad = request;
 }
 
+void WChromecastPrivate::sendConnect(const QString & destination)
+{
+    QJsonObject object;
+
+    object.insert("type", "CONNECT");
+
+    send(destination, CHROMECAST_CONNECTION, object);
+}
+
 // NOTE: We open the Default Media Receiver, its status gives the transport we talk to.
 void WChromecastPrivate::launch()
 {
@@ -519,6 +536,8 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
             application = QString();
             transport   = QString();
 
+            media = -1;
+
             post(WFfmpegPlayer::EventError);
 
             return;
@@ -526,11 +545,7 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         transport = id;
 
-        QJsonObject connect;
-
-        connect.insert("type", "CONNECT");
-
-        send(transport, CHROMECAST_CONNECTION, connect);
+        sendConnect(transport);
 
         if (ready) sendLoad();
     }
@@ -599,9 +614,15 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
     {
         QString reason = status.value("idleReason").toString();
 
-        if (reason == "FINISHED")
+        // NOTE: As VLC's, a stream the device fails to decode while playing falls back as well.
+        if (reason == "ERROR")
         {
-            // NOTE: The device ends the media session, there is nothing left to stop.
+            applyFallback();
+        }
+        // NOTE: The media session finished, or another sender stopped it, there is nothing left
+        //       to stop.
+        else if (reason.isEmpty() == false)
+        {
             media = -1;
 
             clocking = false;
@@ -610,12 +631,12 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
 
             post(WFfmpegPlayer::EventEndReached);
         }
-        // NOTE: As VLC's, a stream the device fails to decode while playing falls back as well.
-        else if (reason == "ERROR") applyFallback();
     }
     else if (state == "BUFFERING")
     {
         clocking = false;
+
+        timerTime.stop();
 
         post(WFfmpegPlayer::EventBuffering, 0);
     }
@@ -720,11 +741,7 @@ void WChromecastPrivate::onEncrypted()
 
     timerBeat.start();
 
-    QJsonObject connect;
-
-    connect.insert("type", "CONNECT");
-
-    send(CHROMECAST_TARGET, CHROMECAST_CONNECTION, connect);
+    sendConnect(CHROMECAST_TARGET);
 
     launch();
 }
@@ -745,9 +762,7 @@ void WChromecastPrivate::onRead()
 
             socket->abort();
 
-            timerBeat.stop();
-
-            onError();
+            clearConnection();
 
             return;
         }
@@ -814,9 +829,7 @@ void WChromecastPrivate::onSocketError()
 {
     qWarning("WChromecastPrivate::onSocketError: %s.", socket->errorString().C_STR);
 
-    timerBeat.stop();
-
-    onError();
+    clearConnection();
 }
 
 void WChromecastPrivate::onSubtitle()
@@ -848,11 +861,9 @@ void WChromecastPrivate::onBeat()
 {
     if (alive.elapsed() > CHROMECAST_TIMEOUT)
     {
-        timerBeat.stop();
-
         qWarning("WChromecastPrivate::onBeat: The device does not answer.");
 
-        post(WFfmpegPlayer::EventError);
+        clearConnection();
 
         return;
     }

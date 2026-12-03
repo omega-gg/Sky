@@ -55,6 +55,7 @@ struct AVIOContext;
 struct AVStream;
 struct AVCodecParameters;
 struct AVCodecContext;
+struct AVBufferRef;
 struct AVPacket;
 struct AVFrame;
 struct AVAudioFifo;

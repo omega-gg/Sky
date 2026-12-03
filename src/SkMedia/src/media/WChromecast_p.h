@@ -69,6 +69,10 @@ public: // Functions
 
     void clear();
 
+    void clearMedia();
+
+    void clearConnection();
+
     void send(const QString & destination, const char * name, QJsonObject object);
 
     void sendMedia(const QString & type);
@@ -76,6 +80,8 @@ public: // Functions
     void sendVolume();
 
     void sendLoad();
+
+    void sendConnect(const QString & destination);
 
     void launch();
 

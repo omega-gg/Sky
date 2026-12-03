@@ -566,7 +566,7 @@ void WChromecastScannerPrivate::onTimer()
 {
     round++;
 
-    foreach (WChromecastService * service, services.values())
+    foreach (WChromecastService * service, services)
     {
         if (round - service->round > CHROMECASTSCANNER_ROUNDS)
         {

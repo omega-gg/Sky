@@ -492,6 +492,14 @@ bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const 
         indexVideo = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_VIDEO,
                                                               current.idVideo, -1,
                                                               current.quality));
+
+        // NOTE: A cover is a video stream to FFmpeg.
+        if (indexVideo != -1
+            &&
+            (format->streams[indexVideo]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+        {
+            indexVideo = -1;
+        }
     }
 
     if (audio)
@@ -814,7 +822,7 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 //-------------------------------------------------------------------------------------------------
 
 // NOTE: The video decodes on the platform's 'device' when it takes the codec, as the player's,
-//       otherwise in software with 'threads'.
+//       otherwise, or without a 'device', in software with 'threads'.
 /* static */ AVCodecContext *
 WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFfmpegBase & base,
                                  int threads, AVBufferRef ** device)
@@ -834,7 +842,7 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 
         if (decoderHardware) decoder = decoderHardware;
 #else
-        hardware = WFfmpegPlayerPrivate::createDevice(decoderHardware, device);
+        hardware = (device && WFfmpegPlayerPrivate::createDevice(decoderHardware, device));
 
         if (hardware) decoder = decoderHardware;
 #endif
@@ -1011,6 +1019,27 @@ int WFfmpegRelayPrivate::writePacket(WFfmpegRelayCodec * codec, AVPacket * packe
     }
 
     int result = avcodec_send_packet(codec->decoder, packet);
+
+    // NOTE: When the GPU can't decode a stream its first packet fails, as the player's, the
+    //       stream decodes in software then. The device may be the one failing, after a GPU
+    //       reset, the next stream gets a new one.
+    if (result < 0 && codec->decoder->hw_device_ctx && codec->decoder->frame_num == 0)
+    {
+        av_buffer_unref(&device);
+
+        AVCodecContext * decoder = openDecoder(codec->source->codecpar,
+                                               WFfmpegPlayerPrivate::getBase(codec->source), 0,
+                                               NULL);
+
+        if (decoder)
+        {
+            avcodec_free_context(&(codec->decoder));
+
+            codec->decoder = decoder;
+
+            result = avcodec_send_packet(decoder, packet);
+        }
+    }
 
     if (packet) av_packet_unref(packet);
 
