@@ -280,9 +280,8 @@ What was built, and where it differs from the plan above.
   `QSocketNotifier`. Not compiled yet, it needs a macOS or iOS build.
 
 **Outputs**
-- Device `i` is backend output `i + 1`, after "Default", so no output pointer is stored: a
-  `QList<WBackendOutput>` that grows moves its items in Qt 6. `WBackendVlc` and `WBackendManager`
-  still store them, from Qt 5 where a list kept its items in place.
+- Device `i` is backend output `i + 1`, after "Default", so there is no list of output pointers
+  to keep in sync with the devices.
 - Switching between local and the device at any time plays on from the current time, tested both
   ways mid-play. Leaving the device sends a receiver STOP, and the socket outlives the cast until
   it is written: `flush` then `abort` dropped it on TLS, and the device played its buffer on while
@@ -295,7 +294,11 @@ What was built, and where it differs from the plan above.
   field past its message drops the connection. A socket error stops the heartbeat, and the STOP
   goes only on a connected socket.
 - A restart clears the pending LOAD, so a late answer to the previous one cannot take its media
+  session. Once taken, the LOAD is cleared as well: a later status goes through by its session.
+- When another sender takes the device over, the transport is cleared and an error posted. The
+  next stream sends LAUNCH again once ready, and a LAUNCH of the running receiver keeps its
   session.
+- Switching to the device mid-play clears the local frame, as a cast started from stop.
 
 **Sources (deviation)**
 - No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
@@ -346,6 +349,9 @@ What was built, and where it differs from the plan above.
   once per stream.
 - The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
   resampler gives what it buffered only with new input, a call without input flushes its filter.
+- At the end of a file the decoders are drained before the encoders, a threaded or hardware
+  decoder holds its last frames.
+- A separate audio source without an audio stream is closed, so the video plays alone.
 - A new audio layout or rate (a live stream that switches between 5.1 and stereo) makes the
   resampler refuse the frame with `AVERROR_INPUT_CHANGED`: `swr_close` lets it take the new one.
 - **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its

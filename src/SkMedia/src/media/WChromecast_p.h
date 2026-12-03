@@ -50,7 +50,6 @@
 class QSslSocket;
 class WFfmpegRelay;
 class WBackendSubtitle;
-struct WBackendSubtitleData;
 
 //-------------------------------------------------------------------------------------------------
 // WChromecastPrivate
@@ -78,6 +77,8 @@ public: // Functions
 
     void sendLoad();
 
+    void launch();
+
     void applyMessage(const QByteArray & message);
 
     void applyStatus(const QJsonObject & status);
@@ -87,6 +88,8 @@ public: // Functions
     void setClock(bool running);
 
     int getTime() const;
+
+    bool hasSubtitle() const;
 
     QByteArray getSubtitle() const;
 
@@ -104,7 +107,7 @@ public: // Slots
     void onError      ();
     void onSocketError();
 
-    void onSubtitle(bool ok);
+    void onSubtitle();
 
     void onTime();
     void onBeat();
@@ -145,7 +148,6 @@ public: // Variables
     bool ready;
     bool loaded;
     bool playing;
-    bool ended;
 
     // NOTE: The device plays, the time goes on from its last status.
     bool clocking;
@@ -160,8 +162,6 @@ public: // Variables
     qreal volume;
 
     WBackendSubtitle * subtitle;
-
-    QList<WBackendSubtitleData> cues;
 
     QElapsedTimer alive;
 

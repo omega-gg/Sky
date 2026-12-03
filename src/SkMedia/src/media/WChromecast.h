@@ -95,7 +95,7 @@ private:
     Q_PRIVATE_SLOT(d_func(), void onError      ())
     Q_PRIVATE_SLOT(d_func(), void onSocketError())
 
-    Q_PRIVATE_SLOT(d_func(), void onSubtitle(bool))
+    Q_PRIVATE_SLOT(d_func(), void onSubtitle())
 
     Q_PRIVATE_SLOT(d_func(), void onTime())
     Q_PRIVATE_SLOT(d_func(), void onBeat())

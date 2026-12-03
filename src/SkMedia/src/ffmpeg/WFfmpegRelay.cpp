@@ -500,6 +500,13 @@ bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const 
                                                               current.idAudio, indexVideo, 0));
     }
 
+    if (indexVideo == -1 && indexAudio == -1)
+    {
+        avformat_close_input(&format);
+
+        return false;
+    }
+
     for (unsigned int i = 0; i < format->nb_streams; i++)
     {
         if ((int) i != indexVideo && (int) i != indexAudio)
@@ -510,7 +517,7 @@ bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const 
 
     WFfmpegDownloadPrivate::appendInput(inputs, format, indexVideo, indexAudio);
 
-    return (indexVideo != -1 || indexAudio != -1);
+    return true;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -774,8 +781,20 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
     if (result < 0) return false;
 
-    if (video.encoder) encode(&video, NULL);
-    if (audio.encoder) encode(&audio, NULL);
+    // NOTE: The decoders give their last frames, then the encoders their last packets.
+    if (video.encoder)
+    {
+        writePacket(&video, NULL);
+
+        encode(&video, NULL);
+    }
+
+    if (audio.encoder)
+    {
+        writePacket(&audio, NULL);
+
+        encode(&audio, NULL);
+    }
 
     av_write_trailer(output);
 
@@ -970,7 +989,7 @@ AVStream * WFfmpegRelayPrivate::copyStream(AVStream * source)
 
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: This takes the packet over.
+// NOTE: This takes the packet over, a NULL one drains the decoder.
 int WFfmpegRelayPrivate::writePacket(WFfmpegRelayCodec * codec, AVPacket * packet)
 {
     if (codec->encoder == NULL)
@@ -993,7 +1012,7 @@ int WFfmpegRelayPrivate::writePacket(WFfmpegRelayCodec * codec, AVPacket * packe
 
     int result = avcodec_send_packet(codec->decoder, packet);
 
-    av_packet_unref(packet);
+    if (packet) av_packet_unref(packet);
 
     // NOTE: A broken packet is skipped.
     if (result < 0) return 0;

@@ -209,7 +209,6 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
     ready    = false;
     loaded   = false;
     playing  = false;
-    ended    = false;
     clocking = false;
 
     currentTime = 0;
@@ -275,7 +274,6 @@ void WChromecastPrivate::startRelay(int at)
     started = true;
     ready   = false;
     loaded  = false;
-    ended   = false;
 
     clocking = false;
 
@@ -380,7 +378,7 @@ void WChromecastPrivate::sendLoad()
 
     QJsonObject object;
 
-    if (cues.isEmpty() == false)
+    if (hasSubtitle())
     {
         QJsonObject track;
 
@@ -418,6 +416,17 @@ void WChromecastPrivate::sendLoad()
     send(transport, CHROMECAST_MEDIA, object);
 
     requestLoad = request;
+}
+
+// NOTE: We open the Default Media Receiver, its status gives the transport we talk to.
+void WChromecastPrivate::launch()
+{
+    QJsonObject object;
+
+    object.insert("type",  "LAUNCH");
+    object.insert("appId", CHROMECAST_APPLICATION);
+
+    send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, object);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -504,10 +513,11 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         if (transport == id) return;
 
-        // NOTE: Another sender took the device over.
+        // NOTE: Another sender took the device over, the next stream launches ours again.
         if (id.isEmpty())
         {
             application = QString();
+            transport   = QString();
 
             post(WFfmpegPlayer::EventError);
 
@@ -544,6 +554,8 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
                     if (id != requestLoad || requestLoad == 0) continue;
 
                     media = mediaSession;
+
+                    requestLoad = 0;
 
                     // NOTE: As VLC's, the volume applies again to each stream.
                     if (volume != 1.0) sendVolume();
@@ -595,10 +607,6 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
             clocking = false;
 
             timerTime.stop();
-
-            if (ended) return;
-
-            ended = true;
 
             post(WFfmpegPlayer::EventEndReached);
         }
@@ -670,12 +678,17 @@ int WChromecastPrivate::getTime() const
     return qMax(0, time);
 }
 
+bool WChromecastPrivate::hasSubtitle() const
+{
+    return (subtitle && subtitle->d_func()->list.isEmpty() == false);
+}
+
 // NOTE: The cues from the start of the stream.
 QByteArray WChromecastPrivate::getSubtitle() const
 {
     QString data = "WEBVTT\n\n";
 
-    foreach (const WBackendSubtitleData & cue, cues)
+    foreach (const WBackendSubtitleData & cue, subtitle->d_func()->list)
     {
         if (cue.end <= start) continue;
 
@@ -701,7 +714,6 @@ void WChromecastPrivate::post(WFfmpegPlayer::EventType type, const QVariant & va
 // Private slots
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: We open the Default Media Receiver, its status gives the transport we talk to.
 void WChromecastPrivate::onEncrypted()
 {
     alive.start();
@@ -714,12 +726,7 @@ void WChromecastPrivate::onEncrypted()
 
     send(CHROMECAST_TARGET, CHROMECAST_CONNECTION, connect);
 
-    QJsonObject launch;
-
-    launch.insert("type",  "LAUNCH");
-    launch.insert("appId", CHROMECAST_APPLICATION);
-
-    send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, launch);
+    launch();
 }
 
 void WChromecastPrivate::onRead()
@@ -776,13 +783,17 @@ void WChromecastPrivate::onReady(const QString & type, int start, int duration)
 
     ready = true;
 
-    if (cues.isEmpty() == false) relay->setSubtitle(getSubtitle());
+    if (hasSubtitle()) relay->setSubtitle(getSubtitle());
 
     if (length != -1) post(WFfmpegPlayer::EventLengthChanged, this->start + length);
 
     post(WFfmpegPlayer::EventPlaying);
 
-    if (transport.isEmpty() == false) sendLoad();
+    if (transport.isEmpty() == false)
+    {
+        sendLoad();
+    }
+    else if (application.isEmpty() && socket->isEncrypted()) launch();
 }
 
 void WChromecastPrivate::onTracks(const QList<WBackendTrack> & tracks, int trackVideo,
@@ -808,14 +819,8 @@ void WChromecastPrivate::onSocketError()
     onError();
 }
 
-void WChromecastPrivate::onSubtitle(bool ok)
+void WChromecastPrivate::onSubtitle()
 {
-    if (ok)
-    {
-         cues = subtitle->d_func()->list;
-    }
-    else cues.clear();
-
     if (started) startRelay(getTime());
 }
 
@@ -830,8 +835,6 @@ void WChromecastPrivate::onTime()
         clocking = false;
 
         timerTime.stop();
-
-        ended = true;
 
         post(WFfmpegPlayer::EventEndReached);
 
@@ -939,7 +942,7 @@ void WChromecast::pause()
 
         d->setClock(false);
     }
-    else d->sendMedia("PAUSE");
+    else if (d->media != -1) d->sendMedia("PAUSE");
 }
 
 void WChromecast::stop()
@@ -1018,7 +1021,7 @@ void WChromecast::setSubtitle(const QString & url)
 
         d->subtitle = NULL;
 
-        d->onSubtitle(false);
+        d->onSubtitle();
 
         return;
     }
@@ -1027,7 +1030,7 @@ void WChromecast::setSubtitle(const QString & url)
     {
         d->subtitle = new WBackendSubtitle(this);
 
-        connect(d->subtitle, SIGNAL(loaded(bool)), this, SLOT(onSubtitle(bool)));
+        connect(d->subtitle, SIGNAL(loaded(bool)), this, SLOT(onSubtitle()));
     }
 
     d->subtitle->setSource(url);

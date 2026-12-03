@@ -1427,6 +1427,8 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 #ifndef SK_NO_CHROMECAST
             if (d->cast)
             {
+                d->active = false;
+
                 d->onFrameUpdated();
             }
             else d->active = true;
