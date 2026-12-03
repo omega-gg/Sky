@@ -51,7 +51,7 @@ and `SK_NO_FFMPEGGRAPH`, and `SK_NO_FFMPEGRELAY` or `SK_NO_BACKENDSUBTITLE` impl
   (`id fn md ca`) and A records. Bonjour (`dns_sd`) on macOS and iOS, already allowed by the iOS
   `Info.plist` (`NSBonjourServices _googlecast._tcp`).
 - `WBackendFfmpeg::backendSetScanOutput` starts or stops the scanner and adds a
-  `WBackendOutput(fn, md, OutputChromecast)` per device. `WBackendManager` relays the outputs to
+  `WBackendOutput(fn, OutputChromecast)` per device. `WBackendManager` relays the outputs to
   `ModelOutput`.
 
 **WFfmpegRelay**
@@ -135,8 +135,7 @@ The test lives in `Sky-runtime/test`, with its media and logs in `test/chromecas
 `bin/sky.exe test/sky-cast.sky <video> [options]`. The video is a URL, a path, or a file name of
 `chromecast/media`. It scans, selects the device by its name, plays the video and logs each event
 with a `CAST` prefix: start, playing, stateLoad, duration, the time every second, ended and
-error. While the device plays, it calls `getFrameGray` and `getFrame`
-every 3 s (`CAST peek`).
+error. While the device plays, it calls `getFrameGray` and `getFrame` every 3 s (`CAST peek`).
 
 | Option | Effect |
 |---|---|
@@ -153,10 +152,11 @@ every 3 s (`CAST peek`).
   receiver's status with its `videoInfo` (the size the device decodes), `stop` stops our media
   session as another sender would, and `launch 233637DE` takes the device over with YouTube.
 - `media.py [folder]`: the test media, in `chromecast/media` by default, with PyAV, numpy, qrcode
-  and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second
-  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 with ADTS AAC in MPEG-TS,
-  an MP3 with a cover, AAC from 5.1 to stereo at 20 s, an HLS master of two variants (serve its
-  folder with `python -m http.server`) and two SRT files.
+  and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second (`getFrame`),
+  HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 1440p60 (the fallback), H264 High 4:4:4
+  (the upload path), H264 with ADTS AAC in MPEG-TS, an MP3 with a cover, AAC from 5.1 to stereo at
+  20 s, an HLS master of two variants (serve its folder with `python -m http.server`) and two SRT
+  files.
 - `measure.ps1 -Video <file> [-Log <file>] [-Options ...] [-From 15] [-To 45]`: runs the test
   and gives the CPU and memory of `sky.exe` between two times, its log in `chromecast/log`.
 
@@ -197,8 +197,9 @@ The decisions, measurements and fixes behind the design, by area.
   `appendInput` (the input of a video and an audio stream). The relay also takes `readInputs`,
   `getInput` (the earliest packet), `getPacketTime` and `closeInputs`.
 - `WBackendSubtitle` parses the subtitle (SRT, the XML formats, any file `WLibraryItem` loads), so
-  no FFmpeg subtitle demuxer is needed. `WChromecastPrivate` reads its cues as a
-  friend, and the VTT is written again at each stream start, shifted by `-start`.
+  no FFmpeg subtitle demuxer is needed. `WChromecastPrivate` reads its cues as a friend.
+
+**Subtitles and time**
 - The receiver draws a cue on a black box by default. LOAD sends a `textTrackStyle` matching
   `TextSubtitle` in the apps: bold Arial (`st.text_fontFamily`, sans serif when the device has
   none), #DCDCDC with a #242424 outline, no background and no window. The size stays the
@@ -221,8 +222,8 @@ The decisions, measurements and fixes behind the design, by area.
 - The apps' `subtitle.delay` maps a VBML segment back to its source time (`start - timeA`). The
   cast runs in the backend, in the source time already, so it takes no delay.
 - Until the relay gives its start, the time is the one asked. It was the previous start, so a
-  restart in between, like MotionMonkey's subtitle loading right after the cast began, went back
-  to 0.
+  restart in between went back to 0. A subtitle that loads in between (MotionMonkey's, right
+  after the cast began) takes no restart: the relay gets it with its start.
 
 **Discovery**
 - The mDNS client sends from a port of its own (legacy unicast, RFC 6762 6.7): the devices answer
@@ -237,7 +238,7 @@ The decisions, measurements and fixes behind the design, by area.
 - A device answers the first question of a query alone (Room TV, with or without name
   compression), so SRV and TXT go as two queries.
 - Apple: `DNSServiceBrowse`, `DNSServiceResolve`, then `DNSServiceGetAddrInfo`, each on a
-  `QSocketNotifier`. Not compiled yet, it needs a macOS or iOS build.
+  `QSocketNotifier`.
 
 **Outputs**
 - Device `i` is backend output `i + 1`, after "Default", so there is no list of output pointers
@@ -250,9 +251,9 @@ The decisions, measurements and fixes behind the design, by area.
   the cast plays on, the current output is -1, and `WAbstractBackend::addOutput` selects it again
   when a scan finds the device. Keeping the device we cast to left its output in the list for good
   once we switched back.
-- The device certificate is not verified, so a message size above 64 KB (the Cast limit) or a
-  field past its message drops the connection. A socket error stops the heartbeat, and the STOP
-  goes only on a connected socket.
+- The device certificate is not verified, so a message size above 64 KB (the Cast limit) drops the
+  connection, and a field past its message drops the message. A socket error stops the heartbeat,
+  and the STOP goes only on a connected socket.
 - A lost connection (the TV off, the Wi-Fi gone) closes the socket and clears the transport and
   the media session, then the next stream connects again: its LAUNCH and status send the LOAD.
   Before, the next play sent its LOAD into the dead socket and waited for good. As a takeover,
@@ -268,14 +269,13 @@ The decisions, measurements and fixes behind the design, by area.
   receiver keeps its session.
 - A track change restarts the cast when the relay's tracks change. The player's tracks can differ:
   after a quality change while casting, only the relay reset them.
-- Switching to the device mid-play clears the local frame, as a cast started from stop.
 - A pause or a play asked while the device loads applies on its first status, and only then: a
   later status comes from the device, a pause or a play from its remote stays.
 - The quality of a variant list (HLS master) is the relay's while casting: `setQuality` resets
   its tracks when the last stream had variants, as the player's. Tested on Room TV with a
   local master of two H264 variants: 1280x720, then 640x360 after the change.
 - A relay restart on that HLS VOD (one 60 s segment) starts again from 0, a seek or a subtitle
-  as well. It is not fixed yet.
+  as well.
 
 **Sources**
 - No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
@@ -289,13 +289,8 @@ The decisions, measurements and fixes behind the design, by area.
   as the local player shows it through the BT.709 shader.
 
 **Transcode**
-- The decoder takes the platform device when `createDevice` gives one for that codec, otherwise
-  it decodes in software with as many threads as cores. Android uses the `*_mediacodec` decoders,
-  as the player. The device stays from a stream to the next one, as the player's, since each seek
-  starts a new stream.
-- `WFfmpegEncoder` (H264) holds the encoder and its input path, `WFfmpegGraph` a video filter
-  graph, shared with the player's `applyDepth`. The relay decodes, encodes the audio (AAC) and
-  muxes.
+- A software decoder takes as many threads as cores. The device stays from a stream to the next
+  one, as the player's, since each seek starts a new stream.
 - **Zero copy:** when the encoder takes the frames of the decoder's device, it gets a frames
   context of that device (NV12, the output size) and the frames stay on the GPU, resized by the
   device's filter: `scale_d3d11` (d3d11va, to `h264_nvenc`, `h264_amf` or `h264_mf`),
@@ -305,7 +300,7 @@ The decisions, measurements and fixes behind the design, by area.
   by the same graph (`format=nv12,hwupload,` before the filter): a copy costs less than a resize
   on the CPU.
 - Otherwise (Android, no hardware encoder, no device) a hardware frame goes to memory with
-  `av_hwframe_transfer_data`, and `sws_scale` runs only when the size or format differs.
+  `av_hwframe_transfer_data`.
 - An encoder can open on the device and fail on its first frame: `h264_mf` picked Microsoft's
   software MFT ("H264 Encoder MFT"), which has no D3D manager (80004001). The same encoder opens
   again for memory frames then, so the header written from it stays valid. Seen on an Optimus
@@ -321,8 +316,9 @@ The decisions, measurements and fixes behind the design, by area.
   The margin keeps a guessed rate a little above 30 (a variable rate file) from being halved.
 - The encoder takes the color space and range of the source, so the device converts its frames as
   the source's. `sws_scale` turns a full range `yuvj` frame to the video range by default, so the
-  memory path keeps its range as the stream tells. An RGB source becomes YUV with no color space,
-  as before. The GPU path keeps both through `scale_d3d11`.
+  memory path keeps its range as the stream tells. The scaler's range is compared to each frame's:
+  a new `sws_getCachedContext` keeps the range of the previous one. An RGB source becomes YUV with
+  no color space, as before. The GPU path keeps both through `scale_d3d11`.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
   frames, and the next stream starts from it. The ones before it are tried last, when the ones
@@ -368,7 +364,8 @@ The decisions, measurements and fixes behind the design, by area.
   whole 40 s video at once), so the last frame sent is not the one shown.
 - The relay keeps the video keyframes it writes, with their time in milliseconds, up to 16 MB. A
   call decodes the last keyframe at or before the TV time in the calling thread, with a decoder
-  opened again for each stream. Nothing runs when nobody asks.
+  opened again for each stream. Nothing runs when nobody asks. A device that fails to decode goes,
+  the next call opens a new one (after a GPU reset).
 - In transcode mode a keyframe comes every 2 s. In copy mode it's the source GOP: a source with
   a keyframe every 10 s gives the frame at the start of those 10 s.
 

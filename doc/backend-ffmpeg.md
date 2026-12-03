@@ -159,14 +159,14 @@ It owns the decoding, so it could also serve without a QML player.
   into the backend's planes. Full range frames are brought to the video range of the shader.
 - **10-bit frames:** they go to 8 bits on the GPU before their copy to memory (`applyDepth`),
   through the filter of the frame's device, in a `WFfmpegGraph` (shared with the Chromecast
-  encoder): `scale_d3d11` for d3d11va (our FFmpeg patches it,
-  see its implementation.md), `scale_d3d12` for d3d12va (patched too: unpatched, its HDR
-  frames come back empty, green), `scale_vaapi` on Linux (untested yet). A 4K 10-bit frame is
-  25 MB, and its copy alone took longer than a frame lasts at 60 fps; at 8 bits it's half. The
-  shader shows 8 bits anyway, so the picture is the same. Without the filter, or when it fails,
-  the frame is copied as it is. Vulkan frames are copied as they are too: their 10-bit copy is
-  fast enough (10 ms for 4K). VideoToolbox needs no filter: it decodes to the format of its
-  frames, so `get_format` gives it NV12 ones for those streams (`applyFrames`).
+  encoder): `scale_d3d11` for d3d11va (our FFmpeg patches it, see its implementation.md),
+  `scale_d3d12` for d3d12va (patched too: unpatched, its HDR frames come back empty, green),
+  `scale_vaapi` on Linux (untested yet). A 4K 10-bit frame is 25 MB, and its copy alone took longer
+  than a frame lasts at 60 fps; at 8 bits it's half. The shader shows 8 bits anyway, so the picture
+  is the same. Without the filter, or when it fails, the frame is copied as it is. Vulkan frames
+  are copied as they are too: their 10-bit copy is fast enough (10 ms for 4K). VideoToolbox needs
+  no filter: it decodes to the format of its frames, so `get_format` gives it NV12 ones for those
+  streams (`applyFrames`).
 - **Playback:** frames are paced on their timestamps against a clock.
   - **With audio:** the audio leads. What we hear is the end of the decoded audio, minus what
     waits in the device and in the player, each millisecond of it being `speed` milliseconds of
