@@ -154,7 +154,7 @@ every 3 s (`CAST peek`).
   session as another sender would, and `launch 233637DE` takes the device over with YouTube.
 - `media.py [folder]`: the test media, in `chromecast/media` by default, with PyAV, numpy, qrcode
   and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second
-  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, H264 with ADTS AAC in MPEG-TS, an MP3 with a
+  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 with ADTS AAC in MPEG-TS, an MP3 with a
   cover, AAC from 5.1 to stereo at 20 s, an HLS master of two variants (serve its folder with
   `python -m http.server`) and two SRT files.
 - `measure.ps1 -Video <file> [-Log <file>] [-Options ...] [-From 15] [-To 45]`: runs the test
@@ -179,6 +179,10 @@ every 3 s (`CAST peek`).
 - A live timestamp jump (HLS discontinuity, ad insert) is not handled: in copy mode the muxer
   fails and falls back, in transcode mode the video may freeze. Not seen on our sources.
 - The Apple discovery is not compiled yet.
+- `WBackendManager` crashes when an output goes while it's added: `onOutputAdded` appends the
+  output after `addOutput` emits, so a scan stopped from the count change (`outputsChanged`)
+  takes an index it doesn't have. It predates the Chromecast work. The test stops its scan once
+  the output is added.
 
 ## Notes
 The decisions, measurements and fixes behind the design, by area.
@@ -249,8 +253,8 @@ The decisions, measurements and fixes behind the design, by area.
   goes only on a connected socket.
 - A lost connection (the TV off, the Wi-Fi gone) closes the socket and clears the transport and
   the media session, then the next stream connects again: its LAUNCH and status send the LOAD.
-  Before, the next play sent its LOAD into the dead socket and waited for good. Not tested on a
-  device yet.
+  Before, the next play sent its LOAD into the dead socket and waited for good. As a takeover,
+  it's an error only when a stream started. Not tested on a device yet.
 - A new transport of our receiver (it started again between two statuses) clears the media
   session, the LOAD gives the new one.
 - An image the device refuses posts an error at once, the transcode levels mean nothing for it.
@@ -319,8 +323,11 @@ The decisions, measurements and fixes behind the design, by area.
   as before. The GPU path keeps both through `scale_d3d11`.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
-  frames, and the next stream starts from it. The ones before it are tried last, so an encoder
-  that failed once (nvenc at its session limit) can open again.
+  frames, and the next stream starts from it. The ones before it are tried last, when the ones
+  after it fail.
+- A memory frame goes to 8-bit 4:2:0 for the encoder: nvenc takes `yuv444p`, and kept it for a
+  4:4:4 source the GPU does not decode (FFV1), which the device plays with broken frames. Tested
+  with an FFV1 4:4:4 file: the relay sends H264 High in `yuv420p`.
 - The memory and resized frames keep their buffer while their size and format stay and the
   encoder holds no reference (`av_frame_is_writable`), otherwise they get a new one:
   `av_frame_make_writable` copies the old data to write over it, which took the Intel memory path

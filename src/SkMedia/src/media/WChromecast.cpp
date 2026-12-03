@@ -315,7 +315,8 @@ void WChromecastPrivate::clearMedia()
     timerTime.stop();
 }
 
-// NOTE: The connection is gone, the next stream opens it again.
+// NOTE: The connection is gone, the next stream opens it again. As a takeover, it's an error
+//       only when a stream started.
 void WChromecastPrivate::clearConnection()
 {
     timerBeat.stop();
@@ -329,7 +330,7 @@ void WChromecastPrivate::clearConnection()
 
     media = -1;
 
-    post(WFfmpegPlayer::EventError);
+    if (started) post(WFfmpegPlayer::EventError);
 }
 
 //-------------------------------------------------------------------------------------------------

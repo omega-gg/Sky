@@ -393,8 +393,9 @@ bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parame
 
     close();
 
-    // NOTE: The frames of a device come to memory in NV12.
-    d->format = (device) ? AV_PIX_FMT_NV12 : parameters->format;
+    // NOTE: The frames of a device come to memory in NV12, the others go to 8-bit 4:2:0 as the
+    //       device decodes it: an encoder that takes 4:4:4 would keep it.
+    d->format = (device) ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
 
     // NOTE: An RGB source becomes YUV, its color space is left to the receiver.
     if (parameters->color_space == AVCOL_SPC_RGB)
