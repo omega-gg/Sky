@@ -173,15 +173,4 @@ bool WFfmpegGraph::apply(AVFrame * frame, AVFrame * output)
             av_buffersink_get_frame(d->filterOut, output) >= 0);
 }
 
-//-------------------------------------------------------------------------------------------------
-// Properties
-//-------------------------------------------------------------------------------------------------
-
-bool WFfmpegGraph::isValid() const
-{
-    Q_D(const WFfmpegGraph);
-
-    return (d->graph != NULL);
-}
-
 #endif // SK_NO_FFMPEGGRAPH

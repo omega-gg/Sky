@@ -34,7 +34,7 @@
 */
 
 // Qt includes
-#include <QString>
+#include <QByteArray>
 
 // Sk includes
 #include <WFfmpegGraph>
@@ -68,8 +68,6 @@ public: // Functions
     bool openMemory();
 
     int sendFrame(AVFrame * frame);
-
-    AVFrame * getInput(AVFrame * frame);
 
     AVFrame * applyGraph(AVFrame * frame);
     AVFrame * applyScale(AVFrame * frame);

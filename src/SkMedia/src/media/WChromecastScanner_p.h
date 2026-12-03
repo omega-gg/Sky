@@ -104,8 +104,8 @@ public: // Functions
 #else
     void sendQuery(const QString & name, int type);
 
-    void applyRecord(const QByteArray & data, const QString & name, int type, quint32 ttl,
-                     int index, int length);
+    void applyRecord(const QByteArray & data, const QString & name, int type, int index,
+                     int length);
 
 public: // Slots
     void onRead ();

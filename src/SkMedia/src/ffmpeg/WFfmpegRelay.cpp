@@ -63,9 +63,9 @@ static const int FFMPEGRELAY_CHUNK = 65536;
 static const qint64 FFMPEGRELAY_AHEAD =  2 * 1024 * 1024;
 static const qint64 FFMPEGRELAY_KEEP  = 10 * 1024 * 1024;
 
-// NOTE: A transcoded video goes up to 30 frames per second, with a keyframe every 2 seconds.
+// NOTE: A transcoded video goes up to 30 frames per second.
 static const int FFMPEGRELAY_RATE  = 30;
-static const int FFMPEGRELAY_FRAME = 33;
+static const int FFMPEGRELAY_FRAME = 1000 / FFMPEGRELAY_RATE;
 
 // NOTE: A transcoded video fits a 16:9 frame, the most an H264 decoder takes at its level.
 #if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
@@ -131,9 +131,11 @@ static bool checkWebm(const AVStream * video, const AVStream * audio)
             (idAudio == AV_CODEC_ID_OPUS || idAudio == AV_CODEC_ID_VORBIS));
 }
 
-// NOTE: A memory frame becomes an image, RGB32 or Grayscale8.
-static QImage getImage(const AVFrame * frame, AVPixelFormat format, QImage::Format formatImage)
+// NOTE: A memory frame becomes an image, RGB32 or Grayscale8. This takes the frame over.
+static QImage getImage(AVFrame * frame, AVPixelFormat format, QImage::Format formatImage)
 {
+    if (frame == NULL) return QImage();
+
     int width  = frame->width;
     int height = frame->height;
 
@@ -141,19 +143,40 @@ static QImage getImage(const AVFrame * frame, AVPixelFormat format, QImage::Form
                                           static_cast<AVPixelFormat> (frame->format),
                                           width, height, format, SWS_BILINEAR, NULL, NULL, NULL);
 
-    if (context == NULL) return QImage();
+    QImage image;
 
-    QImage image(width, height, formatImage);
+    if (context)
+    {
+        image = QImage(width, height, formatImage);
 
-    uint8_t * data[1] = { image.bits() };
+        uint8_t * data[1] = { image.bits() };
 
-    int linesize[1] = { static_cast<int> (image.bytesPerLine()) };
+        int linesize[1] = { static_cast<int> (image.bytesPerLine()) };
 
-    sws_scale(context, frame->data, frame->linesize, 0, height, data, linesize);
+        sws_scale(context, frame->data, frame->linesize, 0, height, data, linesize);
 
-    sws_freeContext(context);
+        sws_freeContext(context);
+    }
+
+    av_frame_free(&frame);
 
     return image;
+}
+
+// NOTE: An audio frame of the encoder, with room for this many samples.
+static AVFrame * getFrameAudio(const AVCodecContext * context, int samples)
+{
+    AVFrame * frame = av_frame_alloc();
+
+    av_channel_layout_copy(&(frame->ch_layout), &(context->ch_layout));
+
+    frame->format      = context->sample_fmt;
+    frame->sample_rate = context->sample_rate;
+    frame->nb_samples  = samples;
+
+    if (av_frame_get_buffer(frame, 0) < 0) av_frame_free(&frame);
+
+    return frame;
 }
 
 static QByteArray getReply(const QByteArray & type)
@@ -239,8 +262,9 @@ void WFfmpegRelayPrivate::init()
 
     packet = NULL;
 
-    frame      = NULL;
-    frameAudio = NULL;
+    frame         = NULL;
+    frameResample = NULL;
+    frameAudio    = NULL;
 
     resample = NULL;
     fifo     = NULL;
@@ -371,8 +395,7 @@ void WFfmpegRelayPrivate::runMux(int session, int at)
     {
         packet = av_packet_alloc();
 
-        frame      = av_frame_alloc();
-        frameAudio = av_frame_alloc();
+        frame = av_frame_alloc();
 
         result = mux(&inputs, session, at);
     }
@@ -581,7 +604,7 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
         {
             video.stream = copyStream(sourceVideo);
         }
-        else if (openVideo(sourceVideo) == false) return false;
+        else if (openVideo(sourceVideo, frameRate) == false) return false;
     }
 
     if (sourceAudio)
@@ -614,36 +637,19 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
         parametersId++;
     }
 
-    QString name;
-
-    if (sourceVideo)
-    {
-         name = "video/";
-    }
-    else name = "audio/";
-
-    if (webm)
-    {
-         name.append("webm");
-    }
-    else name.append("x-matroska");
+    QByteArray name = QByteArray((sourceVideo) ? "video/" : "audio/")
+                      +
+                      ((webm) ? "webm" : "x-matroska");
 
     mutex.lock();
 
-    type = name.toUtf8();
+    type = name;
 
     written = true;
 
     mutex.unlock();
 
-    int count = inputs->count();
-
-    for (int i = 0; i < count && result >= 0; i++)
-    {
-        result = WFfmpegDownloadPrivate::readInput(&((*inputs)[i]));
-
-        if (result == AVERROR_EOF) result = 0;
-    }
+    result = WFfmpegDownloadPrivate::readInputs(inputs);
 
     qint64 duration = (*inputs)[0].format->duration;
 
@@ -665,24 +671,7 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
     while (result >= 0)
     {
-        WFfmpegDownloadInput * input = NULL;
-
-        // NOTE: We take the earliest packet to keep the interleaving buffer small.
-        for (int i = 0; i < count; i++)
-        {
-            WFfmpegDownloadInput * item = &((*inputs)[i]);
-
-            if (item->ready == false) continue;
-
-            if (input == NULL
-                ||
-                WFfmpegDownloadPrivate::getPacketTime(*item)
-                <
-                WFfmpegDownloadPrivate::getPacketTime(*input))
-            {
-                input = item;
-            }
-        }
+        WFfmpegDownloadInput * input = WFfmpegDownloadPrivate::getInput(inputs);
 
         if (input == NULL)
         {
@@ -694,16 +683,12 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
             timeAudio = AV_NOPTS_VALUE;
 
-            for (int i = 0; i < count && result >= 0; i++)
+            for (int i = 0; i < inputs->count(); i++)
             {
-                WFfmpegDownloadInput & item = (*inputs)[i];
-
-                av_seek_frame(item.format, -1, 0, AVSEEK_FLAG_BACKWARD);
-
-                result = WFfmpegDownloadPrivate::readInput(&item);
-
-                if (result == AVERROR_EOF) result = 0;
+                av_seek_frame((*inputs)[i].format, -1, 0, AVSEEK_FLAG_BACKWARD);
             }
+
+            result = WFfmpegDownloadPrivate::readInputs(inputs);
 
             if (video.decoder) avcodec_flush_buffers(video.decoder);
             if (audio.decoder) avcodec_flush_buffers(audio.decoder);
@@ -814,20 +799,24 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
 // NOTE: The video decodes on the platform's device when it takes the codec, as the player's,
 //       otherwise in software with 'threads'.
-AVCodecContext * WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters,
-                                                  const WFfmpegBase        & base, int threads)
+/* static */ AVCodecContext *
+WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFfmpegBase & base,
+                                 int threads)
 {
     AVCodecID id = parameters->codec_id;
 
     const AVCodec * decoder = avcodec_find_decoder(id);
 
 #ifdef Q_OS_ANDROID
-    // NOTE: MediaCodec has decoders of its own, their frames come to memory.
-    QByteArray name = QByteArray(avcodec_get_name(id)) + "_mediacodec";
+    // NOTE: MediaCodec has video decoders of its own, their frames come to memory.
+    if (parameters->codec_type == AVMEDIA_TYPE_VIDEO)
+    {
+        QByteArray name = QByteArray(avcodec_get_name(id)) + "_mediacodec";
 
-    const AVCodec * decoderHardware = avcodec_find_decoder_by_name(name.constData());
+        const AVCodec * decoderHardware = avcodec_find_decoder_by_name(name.constData());
 
-    if (decoderHardware) decoder = decoderHardware;
+        if (decoderHardware) decoder = decoderHardware;
+    }
 #else
     // NOTE: FFmpeg's own AV1 decoder decodes on the GPU, dav1d is software only.
     const AVCodec * decoderHardware;
@@ -877,7 +866,7 @@ AVCodecContext * WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * para
 
 // NOTE: The video goes to H264, at the maximum height and 30 frames per second at most. The
 //       frames of a device stay on the GPU when the encoder takes them.
-bool WFfmpegRelayPrivate::openVideo(AVStream * source)
+bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 {
     video.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0);
 
@@ -915,7 +904,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source)
     width  &= ~1;
     height &= ~1;
 
-    qreal rate = av_q2d(source->avg_frame_rate);
+    qreal rate = frameRate;
 
     if (rate <= 0 || rate > FFMPEGRELAY_RATE) rate = FFMPEGRELAY_RATE;
 
@@ -942,19 +931,11 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source)
 // NOTE: The audio goes to AAC, in stereo at 48 kHz.
 bool WFfmpegRelayPrivate::openAudio(AVStream * source)
 {
-    const AVCodec * decoder = avcodec_find_decoder(source->codecpar->codec_id);
+    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0);
 
     const AVCodec * encoder = avcodec_find_encoder(AV_CODEC_ID_AAC);
 
-    if (decoder == NULL || encoder == NULL) return false;
-
-    audio.decoder = avcodec_alloc_context3(decoder);
-
-    avcodec_parameters_to_context(audio.decoder, source->codecpar);
-
-    audio.decoder->pkt_timebase = source->time_base;
-
-    if (avcodec_open2(audio.decoder, decoder, NULL) < 0) return false;
+    if (audio.decoder == NULL || encoder == NULL) return false;
 
     AVCodecContext * context = avcodec_alloc_context3(encoder);
 
@@ -982,12 +963,16 @@ bool WFfmpegRelayPrivate::openAudio(AVStream * source)
 
     audio.stream->time_base = context->time_base;
 
-    // NOTE: The resampler sets itself up on the first frame.
+    // NOTE: The resampler sets itself up on the first frame, it writes up to a second at a time.
+    //       The encoder takes its frames from the FIFO.
     resample = swr_alloc();
 
     fifo = av_audio_fifo_alloc(AV_SAMPLE_FMT_FLTP, 2, context->frame_size);
 
-    return (resample && fifo);
+    frameResample = getFrameAudio(context, FFMPEGRELAY_SAMPLE_RATE);
+    frameAudio    = getFrameAudio(context, context->frame_size);
+
+    return (resample && fifo && frameResample && frameAudio);
 }
 
 AVStream * WFfmpegRelayPrivate::copyStream(AVStream * source)
@@ -1084,32 +1069,20 @@ int WFfmpegRelayPrivate::encodeAudio(AVFrame * frame)
         timeAudio = av_rescale(time, FFMPEGRELAY_SAMPLE_RATE, 1000);
     }
 
-    av_frame_unref(frameAudio);
-
-    av_channel_layout_copy(&(frameAudio->ch_layout), &(encoder->ch_layout));
-
-    frameAudio->format      = encoder->sample_fmt;
-    frameAudio->sample_rate = encoder->sample_rate;
+    frameResample->nb_samples = FFMPEGRELAY_SAMPLE_RATE;
 
     // NOTE: A frame the resampler refuses is skipped.
-    if (swr_convert_frame(resample, frameAudio, frame) < 0) return 0;
+    if (swr_convert_frame(resample, frameResample, frame) < 0) return 0;
 
-    av_audio_fifo_write(fifo, reinterpret_cast<void **> (frameAudio->data),
-                        frameAudio->nb_samples);
+    av_audio_fifo_write(fifo, reinterpret_cast<void **> (frameResample->data),
+                        frameResample->nb_samples);
 
     int size = encoder->frame_size;
 
     while (av_audio_fifo_size(fifo) >= size)
     {
-        av_frame_unref(frameAudio);
-
-        av_channel_layout_copy(&(frameAudio->ch_layout), &(encoder->ch_layout));
-
-        frameAudio->format      = encoder->sample_fmt;
-        frameAudio->sample_rate = encoder->sample_rate;
-        frameAudio->nb_samples  = size;
-
-        if (av_frame_get_buffer(frameAudio, 0) < 0) return AVERROR(ENOMEM);
+        // NOTE: The encoder may still hold the previous frame.
+        if (av_frame_make_writable(frameAudio) < 0) return AVERROR(ENOMEM);
 
         av_audio_fifo_read(fifo, reinterpret_cast<void **> (frameAudio->data), size);
 
@@ -1203,6 +1176,28 @@ void WFfmpegRelayPrivate::clearKeyframes()
     keyframes.clear();
 
     keyframesSize = 0;
+}
+
+// NOTE: This is called with the mutex locked. The client of the previous stream goes.
+void WFfmpegRelayPrivate::clearSession()
+{
+    session++;
+
+    type.clear();
+    body.clear();
+    data.clear();
+
+    clearKeyframes();
+
+    offset = 0;
+    sent   = 0;
+
+    written = false;
+    end     = false;
+
+    waiting = true;
+
+    wakeClient();
 }
 
 // NOTE: The keyframe at this time of the stream, decoded alone in the calling thread, on the
@@ -1310,6 +1305,7 @@ void WFfmpegRelayPrivate::clearOutput()
     av_packet_free(&packet);
 
     av_frame_free(&frame);
+    av_frame_free(&frameResample);
     av_frame_free(&frameAudio);
 
     swr_free(&resample);
@@ -1388,7 +1384,6 @@ void WFfmpegRelayPrivate::applyRequest(QTcpSocket * socket)
              socket->write(getReply("text/vtt"));
         }
         else socket->write(getReply("text/vtt") + subtitle);
-
 
         socket->disconnectFromHost();
     }
@@ -1574,26 +1569,9 @@ void WFfmpegRelay::start(int at)
 
     while (d->server == NULL) d->condition.wait(&d->mutex);
 
-    d->session++;
-
     d->abort.storeRelaxed(0);
 
-    d->type.clear();
-    d->body.clear();
-    d->data.clear();
-
-    d->clearKeyframes();
-
-    d->offset = 0;
-    d->sent   = 0;
-
-    d->written = false;
-    d->end     = false;
-
-    // NOTE: The client of the previous stream goes.
-    d->waiting = true;
-
-    d->wakeClient();
+    d->clearSession();
 
     int session = d->session;
 
@@ -1610,19 +1588,7 @@ void WFfmpegRelay::stop()
 
     QMutexLocker locker(&d->mutex);
 
-    d->session++;
-
-    d->type.clear();
-    d->body.clear();
-    d->data.clear();
-
-    d->clearKeyframes();
-
-    d->written = false;
-
-    d->waiting = true;
-
-    d->wakeClient();
+    d->clearSession();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1709,30 +1675,14 @@ QImage WFfmpegRelay::getFrame(int time)
 {
     Q_D(WFfmpegRelay);
 
-    AVFrame * frame = d->getPeek(time);
-
-    if (frame == NULL) return QImage();
-
-    QImage image = getImage(frame, AV_PIX_FMT_RGB32, QImage::Format_RGB32);
-
-    av_frame_free(&frame);
-
-    return image;
+    return getImage(d->getPeek(time), AV_PIX_FMT_RGB32, QImage::Format_RGB32);
 }
 
 QImage WFfmpegRelay::getFrameGray(int time)
 {
     Q_D(WFfmpegRelay);
 
-    AVFrame * frame = d->getPeek(time);
-
-    if (frame == NULL) return QImage();
-
-    QImage image = getImage(frame, AV_PIX_FMT_GRAY8, QImage::Format_Grayscale8);
-
-    av_frame_free(&frame);
-
-    return image;
+    return getImage(d->getPeek(time), AV_PIX_FMT_GRAY8, QImage::Format_Grayscale8);
 }
 
 //-------------------------------------------------------------------------------------------------

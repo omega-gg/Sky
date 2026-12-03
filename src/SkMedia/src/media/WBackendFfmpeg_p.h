@@ -166,6 +166,8 @@ public: // Slots
     void onFrameUpdated();
 
 #ifndef SK_NO_CHROMECAST
+    void onSubtitle();
+
     void onDeviceAdded  (const WChromecastDevice & device);
     void onDeviceRemoved(const QString           & id);
 #endif
@@ -183,10 +185,10 @@ public: // Variables
 
     // NOTE: The devices are our outputs after the default one, in the same order.
     QList<WChromecastDevice> devices;
-#endif
 
     QString proxyHost;
     QString proxyPassword;
+#endif
 
     int width;
     int height;

@@ -340,33 +340,13 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
         return FFMPEGDOWNLOAD_REFUSED;
     }
 
-    int count = inputs->count();
-
-    for (int i = 0; i < count && result >= 0; i++)
-    {
-        result = readInput(&((*inputs)[i]));
-
-        if (result == AVERROR_EOF) result = 0;
-    }
+    result = readInputs(inputs);
 
     qint64 duration = (*inputs)[0].format->duration;
 
     while (result >= 0)
     {
-        WFfmpegDownloadInput * input = NULL;
-
-        // NOTE: We take the earliest packet to keep the interleaving buffer small.
-        for (int i = 0; i < count; i++)
-        {
-            WFfmpegDownloadInput * item = &((*inputs)[i]);
-
-            if (item->ready == false) continue;
-
-            if (input == NULL || getPacketTime(*item) < getPacketTime(*input))
-            {
-                input = item;
-            }
-        }
+        WFfmpegDownloadInput * input = getInput(inputs);
 
         if (input == NULL) break;
 
@@ -536,6 +516,42 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 
         av_packet_unref(packet);
     }
+}
+
+// NOTE: The end of an input is not an error.
+/* static */ int WFfmpegDownloadPrivate::readInputs(QList<WFfmpegDownloadInput> * inputs)
+{
+    int result = 0;
+
+    for (int i = 0; i < inputs->count() && result >= 0; i++)
+    {
+        result = readInput(&((*inputs)[i]));
+
+        if (result == AVERROR_EOF) result = 0;
+    }
+
+    return result;
+}
+
+// NOTE: We take the earliest packet to keep the interleaving buffer small.
+/* static */ WFfmpegDownloadInput *
+WFfmpegDownloadPrivate::getInput(QList<WFfmpegDownloadInput> * inputs)
+{
+    WFfmpegDownloadInput * input = NULL;
+
+    for (int i = 0; i < inputs->count(); i++)
+    {
+        WFfmpegDownloadInput * item = &((*inputs)[i]);
+
+        if (item->ready == false) continue;
+
+        if (input == NULL || getPacketTime(*item) < getPacketTime(*input))
+        {
+            input = item;
+        }
+    }
+
+    return input;
 }
 
 /* static */ qint64 WFfmpegDownloadPrivate::getPacketTime(const WFfmpegDownloadInput & input)

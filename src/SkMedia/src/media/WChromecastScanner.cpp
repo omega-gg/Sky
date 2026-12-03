@@ -25,9 +25,9 @@
 #ifndef SK_NO_CHROMECASTSCANNER
 
 // Qt includes
+#include <QtEndian>
 #if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
 #include <QSocketNotifier>
-#include <QtEndian>
 #else
 #include <QUdpSocket>
 #include <QNetworkDatagram>
@@ -168,7 +168,7 @@ static void DNSSD_API onBrowse(DNSServiceRef, DNSServiceFlags flags, uint32_t in
 
 static int readShort(const QByteArray & data, int index)
 {
-    return (uchar(data.at(index)) << 8) | uchar(data.at(index + 1));
+    return qFromBigEndian<quint16>(data.constData() + index);
 }
 
 // NOTE: A name is a list of labels, a label may point to the rest of the name elsewhere. A broken
@@ -271,9 +271,9 @@ void WChromecastScannerPrivate::init()
 
     socket->bind(QHostAddress::AnyIPv4, 0);
 
-    QObject::connect(socket, &QUdpSocket::readyRead, q, [this] { onRead(); });
+    QObject::connect(socket, SIGNAL(readyRead()), q, SLOT(onRead()));
 
-    QObject::connect(&timer, &QTimer::timeout, q, [this] { onTimer(); });
+    QObject::connect(&timer, SIGNAL(timeout()), q, SLOT(onTimer()));
 
     timer.start(CHROMECASTSCANNER_INTERVAL);
 
@@ -430,13 +430,13 @@ void WChromecastScannerPrivate::sendQuery(const QString & name, int type)
 }
 
 void WChromecastScannerPrivate::applyRecord(const QByteArray & data, const QString & name,
-                                            int type, quint32 ttl, int index, int length)
+                                            int type, int index, int length)
 {
     if (type == CHROMECASTSCANNER_A)
     {
         if (length != 4) return;
 
-        quint32 ip = (quint32(readShort(data, index)) << 16) | readShort(data, index + 2);
+        quint32 ip = qFromBigEndian<quint32>(data.constData() + index);
 
         addresses.insert(name.toLower(), QHostAddress(ip));
 
@@ -450,14 +450,6 @@ void WChromecastScannerPrivate::applyRecord(const QByteArray & data, const QStri
         QString id = getId(readName(data, &index));
 
         if (id.isEmpty()) return;
-
-        // NOTE: A record without time to live says the device leaves.
-        if (ttl == 0)
-        {
-            removeService(id);
-
-            return;
-        }
 
         getService(id)->round = round;
 
@@ -542,15 +534,13 @@ void WChromecastScannerPrivate::onRead()
 
             int type = readShort(data, index);
 
-            quint32 ttl = (quint32(readShort(data, index + 4)) << 16) | readShort(data, index + 6);
-
             int length = readShort(data, index + 8);
 
             index += 10;
 
             if (index + length > data.size()) break;
 
-            applyRecord(data, name, type, ttl, index, length);
+            applyRecord(data, name, type, index, length);
 
             index += length;
         }

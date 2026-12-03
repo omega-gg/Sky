@@ -130,10 +130,7 @@ public: // Functions
 
     bool mux(QList<WFfmpegDownloadInput> * inputs, int session, int at);
 
-    AVCodecContext * openDecoder(const AVCodecParameters * parameters,
-                                 const WFfmpegBase        & base, int threads);
-
-    bool openVideo(AVStream * source);
+    bool openVideo(AVStream * source, qreal frameRate);
     bool openAudio(AVStream * source);
 
     AVStream * copyStream(AVStream * source);
@@ -148,6 +145,8 @@ public: // Functions
     int writeOutput(AVPacket * packet);
 
     void clearKeyframes();
+
+    void clearSession();
 
     AVFrame * getPeek(int time);
 
@@ -164,6 +163,9 @@ public: // Functions
     void post(int session, int type, const QVariant & value = QVariant());
 
 public: // Static functions
+    static AVCodecContext * openDecoder(const AVCodecParameters * parameters,
+                                        const WFfmpegBase        & base, int threads);
+
     static int interrupt(void * data);
 
     static int write(void * opaque, const uint8_t * buffer, int size);
@@ -174,16 +176,16 @@ public: // Variables
 
     QByteArray token;
 
-    int session;
-
     QThread * threadServe;
     QThread * threadMux;
 
-    QTcpServer * server;
-
-    // NOTE: The mutex guards the variables shared between the threads, from here to 'parametersId'.
+    // NOTE: The mutex guards what the threads share, from here to 'parametersId'.
     QMutex         mutex;
     QWaitCondition condition;
+
+    int session;
+
+    QTcpServer * server;
 
     QAtomicInt abort;
 
@@ -244,6 +246,7 @@ public: // Variables
     AVPacket * packet;
 
     AVFrame * frame;
+    AVFrame * frameResample;
     AVFrame * frameAudio;
 
     SwrContext  * resample;

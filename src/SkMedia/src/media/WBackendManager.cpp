@@ -134,10 +134,7 @@ void WBackendManagerPrivate::init()
     QObject::connect(backend, SIGNAL(outputRemoved(int)), q, SLOT(onOutputRemoved(int)));
 
     // NOTE: The Chromecast of the first backend shows the subtitle itself.
-    QObject::connect(q, &WAbstractBackend::subtitleChanged, q, [this]
-    {
-        items.first().backend->setSubtitle(subtitle);
-    });
+    QObject::connect(q, SIGNAL(subtitleChanged()), q, SLOT(onSubtitle()));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1170,6 +1167,11 @@ void WBackendManagerPrivate::onOutputRemoved(int index)
 
     // NOTE: We ignore the 'Default' output.
     q->removeOutput(outputs.takeAt(index - 1));
+}
+
+void WBackendManagerPrivate::onSubtitle()
+{
+    items.first().backend->setSubtitle(subtitle);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -73,6 +73,11 @@ signals:
 
 private:
     W_DECLARE_PRIVATE(WChromecastScanner)
+
+#if defined(Q_OS_MACOS) == false && defined(Q_OS_IOS) == false
+    Q_PRIVATE_SLOT(d_func(), void onRead ())
+    Q_PRIVATE_SLOT(d_func(), void onTimer())
+#endif
 };
 
 #include <private/WChromecastScanner_p>

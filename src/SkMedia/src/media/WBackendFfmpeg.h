@@ -103,6 +103,13 @@ private:
 
     Q_PRIVATE_SLOT(d_func(), void onLoaded      ())
     Q_PRIVATE_SLOT(d_func(), void onFrameUpdated())
+
+#ifndef SK_NO_CHROMECAST
+    Q_PRIVATE_SLOT(d_func(), void onSubtitle())
+
+    Q_PRIVATE_SLOT(d_func(), void onDeviceAdded  (const WChromecastDevice &))
+    Q_PRIVATE_SLOT(d_func(), void onDeviceRemoved(const QString &))
+#endif
 };
 
 #include <private/WBackendFfmpeg_p>

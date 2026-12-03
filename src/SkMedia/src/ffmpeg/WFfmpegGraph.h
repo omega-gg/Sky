@@ -37,8 +37,8 @@ struct AVBufferRef;
 // WFfmpegGraph
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: A video filter, one frame in and one frame out. The frames of a device stay on it, and a
-//       memory frame goes to 'device' through an 'hwupload' filter.
+// NOTE: A video filter, one frame in and one frame out. The filters that work on a device get
+//       'device': a memory frame goes there with an 'hwupload' in the filter string.
 class SK_MEDIA_EXPORT WFfmpegGraph : public WPrivatable
 {
 public:
@@ -52,9 +52,6 @@ public: // Interface
 
     // NOTE: The frame stays with the caller, 'output' gets the filtered one.
     bool apply(AVFrame * frame, AVFrame * output);
-
-public: // Properties
-    bool isValid() const;
 
 private:
     W_DECLARE_PRIVATE(WFfmpegGraph)

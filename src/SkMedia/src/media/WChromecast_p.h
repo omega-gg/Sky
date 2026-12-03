@@ -95,14 +95,18 @@ public: // Slots
 
     void onReady(const QString & type, int start, int duration);
 
+    void onTracks(const QList<WBackendTrack> & tracks, int trackVideo, int trackAudio,
+                  qreal frameRate);
+
+    void onError      ();
+    void onSocketError();
+
     void onSubtitle(bool ok);
 
     void onTime();
     void onBeat();
 
 public: // Variables
-    WAbstractBackend * backend;
-
     WChromecastDevice device;
 
     QSslSocket * socket;

@@ -117,10 +117,7 @@ void WBackendFfmpegPrivate::init()
     player->setBackend(q, setup, lock, unlock);
 
 #ifndef SK_NO_CHROMECAST
-    QObject::connect(q, &WAbstractBackend::subtitleChanged, q, [this]
-    {
-        if (cast) cast->setSubtitle(subtitle);
-    });
+    QObject::connect(q, SIGNAL(subtitleChanged()), q, SLOT(onSubtitle()));
 #endif
 }
 
@@ -534,8 +531,6 @@ void WBackendFfmpegPrivate::createCast(const WChromecastDevice & device)
 
     cast = new WChromecast(device, q);
 
-    cast->setBackend(q);
-
     cast->setOutput(closestOutput);
 
     cast->setQuality(WAbstractBackend::qualityToString(quality).toInt());
@@ -719,18 +714,13 @@ void WBackendFfmpegPrivate::onFrameUpdated()
 
 #ifndef SK_NO_CHROMECAST
 
-// NOTE: A device we kept while casting to it comes back as it is.
+void WBackendFfmpegPrivate::onSubtitle()
+{
+    if (cast) cast->setSubtitle(subtitle);
+}
+
 void WBackendFfmpegPrivate::onDeviceAdded(const WChromecastDevice & device)
 {
-    for (int i = 0; i < devices.count(); i++)
-    {
-        if (devices.at(i).id != device.id) continue;
-
-        devices[i] = device;
-
-        return;
-    }
-
     Q_Q(WBackendFfmpeg);
 
     devices.append(device);
@@ -746,14 +736,10 @@ void WBackendFfmpegPrivate::onDeviceRemoved(const QString & id)
     {
         if (devices.at(i).id != id) continue;
 
-        const WBackendOutput * output = q->outputPointerAt(i + 1);
-
-        // NOTE: We keep the device we cast to.
-        if (output == q->currentOutputPointer()) return;
-
         devices.removeAt(i);
 
-        q->removeOutput(output);
+        // NOTE: The device we cast to plays on, the current output comes back with it.
+        q->removeOutput(q->outputPointerAt(i + 1));
 
         return;
     }
@@ -782,13 +768,15 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->clearReply();
 
-    d->proxyHost     = host + ':' + QString::number(port);
-    d->proxyPassword = password;
+    QString proxy = host + ':' + QString::number(port);
 
-    d->player->setProxy(d->proxyHost, password);
+    d->player->setProxy(proxy, password);
 
 #ifndef SK_NO_CHROMECAST
-    if (d->cast) d->cast->setProxy(d->proxyHost, password);
+    d->proxyHost     = proxy;
+    d->proxyPassword = password;
+
+    if (d->cast) d->cast->setProxy(proxy, password);
 #endif
 
     d->clearSources();
@@ -800,12 +788,12 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->clearReply();
 
-    d->proxyHost     = QString();
-    d->proxyPassword = QString();
-
     d->player->clearProxy();
 
 #ifndef SK_NO_CHROMECAST
+    d->proxyHost     = QString();
+    d->proxyPassword = QString();
+
     if (d->cast) d->cast->clearProxy();
 #endif
 
@@ -1102,11 +1090,11 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     {
         d->scanner = new WChromecastScanner(this);
 
-        connect(d->scanner, &WChromecastScanner::deviceAdded, this,
-                [d](const WChromecastDevice & device) { d->onDeviceAdded(device); });
+        connect(d->scanner, SIGNAL(deviceAdded(const WChromecastDevice &)),
+                this,       SLOT(onDeviceAdded(const WChromecastDevice &)));
 
-        connect(d->scanner, &WChromecastScanner::deviceRemoved, this,
-                [d](const QString & id) { d->onDeviceRemoved(id); });
+        connect(d->scanner, SIGNAL(deviceRemoved(const QString &)),
+                this,       SLOT(onDeviceRemoved(const QString &)));
 
         return;
     }
@@ -1115,10 +1103,12 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     d->scanner = NULL;
 
-    for (int i = d->devices.count() - 1; i >= 0; i--)
+    for (int i = d->devices.count(); i > 0; i--)
     {
-        d->onDeviceRemoved(d->devices.at(i).id);
+        removeOutput(outputPointerAt(i));
     }
+
+    d->devices.clear();
 #endif
 }
 
@@ -1149,7 +1139,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
     if (device) d->createCast(*device);
 
-    if (d->currentMedia.isEmpty() || hasStarted() == false) return;
+    if (d->currentMedia.isEmpty()) return;
 
     d->restart();
 #endif

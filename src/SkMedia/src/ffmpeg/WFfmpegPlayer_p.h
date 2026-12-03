@@ -59,8 +59,6 @@ struct AVCodecContext;
 struct AVBufferRef;
 struct AVPacket;
 struct AVFrame;
-struct AVFilterGraph;
-struct AVFilterContext;
 struct SwsContext;
 struct SwrContext;
 class  WFfmpegCache;

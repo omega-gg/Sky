@@ -144,6 +144,8 @@ public: // Slots
 
     void onOutputRemoved(int);
 
+    void onSubtitle();
+
 public: // Variables
     QList<WBackendManagerItem> items;
 

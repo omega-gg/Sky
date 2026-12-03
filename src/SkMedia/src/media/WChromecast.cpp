@@ -30,6 +30,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QTime>
+#include <QtEndian>
 
 // Sk includes
 #include <WControllerFile>
@@ -60,6 +61,9 @@ static const int CHROMECAST_TIMEOUT = 15000;
 
 // NOTE: As the player's, an image stays on screen for 10 seconds.
 static const int CHROMECAST_IMAGE = 10000;
+
+// NOTE: The time a STOP has to reach the device once we're gone.
+static const int CHROMECAST_STOP = 5000;
 
 static const int CHROMECAST_TRACK = 1;
 
@@ -128,16 +132,10 @@ static QByteArray getMessage(const QString & destination, const char * name,
 
     appendString(&message, 0x32, payload);
 
-    int size = message.size();
+    // NOTE: The message goes after its size, in big endian.
+    quint32 size = qToBigEndian<quint32>(message.size());
 
-    QByteArray data;
-
-    data.append(char(size >> 24));
-    data.append(char(size >> 16));
-    data.append(char(size >>  8));
-    data.append(char(size));
-
-    return data + message;
+    return message.prepend(reinterpret_cast<const char *> (&size), sizeof(size));
 }
 
 static QString getTimeVtt(int msec)
@@ -173,7 +171,7 @@ WChromecastPrivate::WChromecastPrivate(WChromecast * p) : WPrivate(p) {}
 
         QObject::connect(socket, &QAbstractSocket::disconnected, socket, &QObject::deleteLater);
 
-        QTimer::singleShot(5000, socket, &QObject::deleteLater);
+        QTimer::singleShot(CHROMECAST_STOP, socket, &QObject::deleteLater);
 
         socket->disconnectFromHost();
 
@@ -188,8 +186,6 @@ WChromecastPrivate::WChromecastPrivate(WChromecast * p) : WPrivate(p) {}
 void WChromecastPrivate::init(const WChromecastDevice & device)
 {
     Q_Q(WChromecast);
-
-    backend = NULL;
 
     this->device = device;
 
@@ -233,47 +229,30 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
 
     relay->setCodecs(codecs);
 
-    QObject::connect(relay, &WFfmpegRelay::ready, q,
-                     [this](const QString & type, int start, int duration)
-    {
-        onReady(type, start, duration);
-    });
+    QObject::connect(relay, SIGNAL(ready(const QString &, int, int)),
+                     q,     SLOT(onReady(const QString &, int, int)));
 
-    QObject::connect(relay, &WFfmpegRelay::tracks, q,
-                     [this](const QList<WBackendTrack> & tracks, int trackVideo, int trackAudio,
-                            qreal frameRate)
-    {
-        Q_Q(WChromecast);
+    QObject::connect(relay, SIGNAL(tracks(const QList<WBackendTrack> &, int, int, qreal)),
+                     q,     SLOT(onTracks(const QList<WBackendTrack> &, int, int, qreal)));
 
-        QCoreApplication::postEvent(q, new WFfmpegTracksEvent(session, tracks, trackVideo,
-                                                              trackAudio, frameRate));
-    });
-
-    QObject::connect(relay, &WFfmpegRelay::error, q, [this]
-    {
-        post(WFfmpegPlayer::EventError);
-    });
+    QObject::connect(relay, SIGNAL(error()), q, SLOT(onError()));
 
     timerTime.setInterval(CHROMECAST_TIME);
     timerBeat.setInterval(CHROMECAST_BEAT);
 
-    QObject::connect(&timerTime, &QTimer::timeout, q, [this] { onTime(); });
-    QObject::connect(&timerBeat, &QTimer::timeout, q, [this] { onBeat(); });
+    QObject::connect(&timerTime, SIGNAL(timeout()), q, SLOT(onTime()));
+    QObject::connect(&timerBeat, SIGNAL(timeout()), q, SLOT(onBeat()));
 
     // NOTE: The device has a certificate of its own, we don't verify it.
     socket = new QSslSocket(q);
 
     socket->setPeerVerifyMode(QSslSocket::VerifyNone);
 
-    QObject::connect(socket, &QSslSocket::encrypted, q, [this] { onEncrypted(); });
-    QObject::connect(socket, &QSslSocket::readyRead, q, [this] { onRead     (); });
+    QObject::connect(socket, SIGNAL(encrypted()), q, SLOT(onEncrypted()));
+    QObject::connect(socket, SIGNAL(readyRead()), q, SLOT(onRead     ()));
 
-    QObject::connect(socket, &QSslSocket::errorOccurred, q, [this]
-    {
-        qWarning("WChromecastPrivate: %s.", socket->errorString().C_STR);
-
-        post(WFfmpegPlayer::EventError);
-    });
+    QObject::connect(socket, SIGNAL(errorOccurred(QAbstractSocket::SocketError)),
+                     q,      SLOT(onSocketError()));
 
     socket->connectToHostEncrypted(device.address.toString(), device.port);
 }
@@ -744,9 +723,7 @@ void WChromecastPrivate::onRead()
 
     while (buffer.size() >= 4)
     {
-        int size = (uchar(buffer.at(0)) << 24) | (uchar(buffer.at(1)) << 16)
-                   |
-                   (uchar(buffer.at(2)) <<  8) |  uchar(buffer.at(3));
+        int size = qFromBigEndian<quint32>(buffer.constData());
 
         if (buffer.size() < size + 4) return;
 
@@ -786,6 +763,27 @@ void WChromecastPrivate::onReady(const QString & type, int start, int duration)
     post(WFfmpegPlayer::EventPlaying);
 
     if (transport.isEmpty() == false) sendLoad();
+}
+
+void WChromecastPrivate::onTracks(const QList<WBackendTrack> & tracks, int trackVideo,
+                                  int trackAudio, qreal frameRate)
+{
+    Q_Q(WChromecast);
+
+    QCoreApplication::postEvent(q, new WFfmpegTracksEvent(session, tracks, trackVideo,
+                                                          trackAudio, frameRate));
+}
+
+void WChromecastPrivate::onError()
+{
+    post(WFfmpegPlayer::EventError);
+}
+
+void WChromecastPrivate::onSocketError()
+{
+    qWarning("WChromecastPrivate::onSocketError: %s.", socket->errorString().C_STR);
+
+    onError();
 }
 
 void WChromecastPrivate::onSubtitle(bool ok)
@@ -864,13 +862,6 @@ WChromecast::WChromecast(const WChromecastDevice & device, QObject * parent)
 // Interface
 //-------------------------------------------------------------------------------------------------
 
-void WChromecast::setBackend(WAbstractBackend * backend)
-{
-    Q_D(WChromecast);
-
-    d->backend = backend;
-}
-
 void WChromecast::setSource(const QString & url, const QString     & audio,
                                                  const QStringList & options, bool loop)
 {
@@ -898,14 +889,7 @@ void WChromecast::play(int at)
 
     d->playing = true;
 
-    if (d->started == false)
-    {
-        d->startRelay(at);
-
-        return;
-    }
-
-    if (at > 0)
+    if (d->started == false || at > 0)
     {
         d->startRelay(at);
 
@@ -1021,10 +1005,7 @@ void WChromecast::setSubtitle(const QString & url)
     {
         d->subtitle = new WBackendSubtitle(this);
 
-        connect(d->subtitle, &WBackendSubtitle::loaded, this, [d](bool ok)
-        {
-            d->onSubtitle(ok);
-        });
+        connect(d->subtitle, SIGNAL(loaded(bool)), this, SLOT(onSubtitle(bool)));
     }
 
     d->subtitle->setSource(url);
@@ -1050,7 +1031,7 @@ QImage WChromecast::getFrameGray()
 // Events
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: The events go to the backend, unless they come from a previous source.
+// NOTE: The events go to the backend, our parent, unless they come from a previous source.
 /* virtual */ bool WChromecast::event(QEvent * event)
 {
     QEvent::Type type = event->type();
@@ -1064,9 +1045,9 @@ QImage WChromecast::getFrameGray()
 
     Q_D(WChromecast);
 
-    if (static_cast<WFfmpegPlayerEvent *> (event)->session == d->session && d->backend)
+    if (static_cast<WFfmpegPlayerEvent *> (event)->session == d->session && parent())
     {
-        QCoreApplication::sendEvent(d->backend, event);
+        QCoreApplication::sendEvent(parent(), event);
     }
 
     return true;

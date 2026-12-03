@@ -253,12 +253,12 @@ What was built, and where it differs from the plan above.
 - A transcoded stream begins at the time asked: the relay decodes from the keyframe before it and
   drops the frames and the audio until then. A copied stream begins on that keyframe, so a long
   GOP goes back (2.8 s with a 10 s GOP).
-- The start is the time of the keyframe's dts, the one the relay shifts the packets by. With its pts,
-  a source with B frames put the TV time and the cues 80 ms off (H264 High 25 fps, two B frames).
-  The first keyframe of a file can start a little before 0, the cues keep that and the time shown
-  stays at 0.
-- The apps' `subtitle.delay` maps a VBML segment back to its source time (`start - timeA`). The cast
-  runs in the backend, in the source time already, so it takes no delay.
+- The start is the time of the keyframe's dts, the one the relay shifts the packets by. With its
+  pts, a source with B frames put the TV time and the cues 80 ms off (H264 High 25 fps, two B
+  frames). The first keyframe of a file can start a little before 0, the cues keep that and the
+  time shown stays at 0.
+- The apps' `subtitle.delay` maps a VBML segment back to its source time (`start - timeA`). The
+  cast runs in the backend, in the source time already, so it takes no delay.
 - Until the relay gives its start, the time is the one asked. It was the previous start, so a
   restart in between, like MotionMonkey's subtitle loading right after the cast began, went back
   to 0.
@@ -270,19 +270,23 @@ What was built, and where it differs from the plan above.
 - A query goes out on each running multicast interface, as the default one may be a virtual
   adapter. Windows lets the unicast answer to a multicast query through its firewall for 3 s.
 - A device that answers without SRV, TXT or A records gets asked for them on the next round. It
-  goes after 3 rounds of 3 s without an answer to the PTR query, or on a goodbye (TTL 0).
+  goes after 3 rounds of 3 s without an answer to the PTR query. A goodbye (TTL 0) is multicast,
+  so it never reaches our port.
 - Apple: `DNSServiceBrowse`, `DNSServiceResolve`, then `DNSServiceGetAddrInfo`, each on a
   `QSocketNotifier`. Not compiled yet, it needs a macOS or iOS build.
 
 **Outputs**
 - Device `i` is backend output `i + 1`, after "Default", so no output pointer is stored: a
-  `QList<WBackendOutput>` that grows moves its items.
+  `QList<WBackendOutput>` that grows moves its items in Qt 6. `WBackendVlc` and `WBackendManager`
+  still store them, from Qt 5 where a list kept its items in place.
 - Switching between local and the device at any time plays on from the current time, tested both
   ways mid-play. Leaving the device sends a receiver STOP, and the socket outlives the cast until
   it is written: `flush` then `abort` dropped it on TLS, and the device played its buffer on while
   the local player resumed.
-- The scanner lives while the output list scans. When it stops, its devices go except the one we
-  cast to, which a later scan finds again by its id.
+- The scanner lives while the output list scans. When it stops, all its outputs go, as VLC's:
+  the cast plays on, the current output is -1, and `WAbstractBackend::addOutput` selects it again
+  when a scan finds the device. Keeping the device we cast to left its output in the list for good
+  once we switched back.
 
 **Sources (deviation)**
 - No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
@@ -315,7 +319,7 @@ What was built, and where it differs from the plan above.
   software MFT ("H264 Encoder MFT"), which has no D3D manager (80004001). The same encoder opens
   again for memory frames then, so the header written from it stays valid. Seen on an Optimus
   laptop where the driver ran the app on the Intel GPU: `h264_nvenc` has no encode device there,
-  `h264_amf` no runtime, and our FFmpeg has no `h264_qsv`, so it encodes on the CPU (0.75 cores
+  `h264_amf` no runtime, and our FFmpeg has no `h264_qsv`, so it encodes on the CPU (0.45 cores
   for 1080p).
 - Untested yet: Linux and Apple. `scale_vt` has no format option, so a 10-bit VideoToolbox frame
   may stay P010 for an encoder that wants NV12.
@@ -324,6 +328,11 @@ What was built, and where it differs from the plan above.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
   frames, and the next stream starts from it.
+- The resized frame and the audio frames are allocated once per stream, `av_frame_make_writable`
+  copies one only while the encoder still holds it. A new 1080p frame per frame went from 0.75 to
+  0.45 cores on the memory path.
+- The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
+  resampler gives what it buffered only with new input, a call without input flushes its filter.
 - **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its
   init, and `avfilter_graph_parse_ptr` initializes the filters. `WFfmpegGraph` uses the segment
   API (parse, create the filters, set the device, apply the options, init, link), and

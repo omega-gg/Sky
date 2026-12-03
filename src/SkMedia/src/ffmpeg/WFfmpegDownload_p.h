@@ -107,7 +107,10 @@ public: // Static functions
 
     static void closeInputs(QList<WFfmpegDownloadInput> * inputs);
 
-    static int readInput(WFfmpegDownloadInput * input);
+    static int readInput (WFfmpegDownloadInput        * input);
+    static int readInputs(QList<WFfmpegDownloadInput> * inputs);
+
+    static WFfmpegDownloadInput * getInput(QList<WFfmpegDownloadInput> * inputs);
 
     static qint64 getPacketTime(const WFfmpegDownloadInput & input);
 

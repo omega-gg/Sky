@@ -24,6 +24,9 @@
 
 #ifndef SK_NO_FFMPEGENCODER
 
+// Qt includes
+#include <QString>
+
 // FFmpeg includes
 extern "C"
 {
@@ -86,32 +89,10 @@ static QString getScale(AVHWDeviceType type, AVPixelFormat * format)
     return QString();
 }
 
-static bool hasFormat(const AVCodec * encoder, AVPixelFormat format)
-{
-    const AVPixelFormat * formats = NULL;
-
-    if (format == AV_PIX_FMT_NONE
-        ||
-        avcodec_get_supported_config(NULL, encoder, AV_CODEC_CONFIG_PIX_FORMAT, 0,
-                                     (const void **) &formats, NULL) < 0 || formats == NULL)
-    {
-        return false;
-    }
-
-    for (; *formats != AV_PIX_FMT_NONE; formats++)
-    {
-        if (*formats == format) return true;
-    }
-
-    return false;
-}
-
 // NOTE: The format of the frames when the encoder takes it, so they skip the scaler, otherwise its
 //       first memory format.
 static AVPixelFormat getFormat(const AVCodec * encoder, AVPixelFormat format)
 {
-    if (hasFormat(encoder, format)) return format;
-
     const AVPixelFormat * formats = NULL;
 
     if (avcodec_get_supported_config(NULL, encoder, AV_CODEC_CONFIG_PIX_FORMAT, 0,
@@ -120,12 +101,23 @@ static AVPixelFormat getFormat(const AVCodec * encoder, AVPixelFormat format)
         return AV_PIX_FMT_YUV420P;
     }
 
-    for (; *formats != AV_PIX_FMT_NONE; formats++)
+    AVPixelFormat formatMemory = AV_PIX_FMT_NONE;
+
+    for (int i = 0; formats[i] != AV_PIX_FMT_NONE; i++)
     {
-        if ((av_pix_fmt_desc_get(*formats)->flags & AV_PIX_FMT_FLAG_HWACCEL) == 0) return *formats;
+        if (formats[i] == format) return format;
+
+        if (formatMemory == AV_PIX_FMT_NONE
+            &&
+            (av_pix_fmt_desc_get(formats[i])->flags & AV_PIX_FMT_FLAG_HWACCEL) == 0)
+        {
+            formatMemory = formats[i];
+        }
     }
 
-    return AV_PIX_FMT_YUV420P;
+    if (formatMemory == AV_PIX_FMT_NONE) return AV_PIX_FMT_YUV420P;
+
+    return formatMemory;
 }
 
 //=================================================================================================
@@ -201,7 +193,7 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
 
     if (header) context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
-    if (hasFormat(encoder, formatHardware))
+    if (formatHardware != AV_PIX_FMT_NONE && getFormat(encoder, formatHardware) == formatHardware)
     {
         // NOTE: The context tells the device and the size, the frames come from the filter.
         AVBufferRef * frames = av_hwframe_ctx_alloc(device);
@@ -247,7 +239,7 @@ bool WFfmpegEncoderPrivate::openMemory()
 
     if (context == NULL) return false;
 
-    qWarning("WFfmpegEncoder::send: %s takes memory frames.", context->codec->name);
+    qWarning("WFfmpegEncoderPrivate::openMemory: %s takes memory frames.", context->codec->name);
 
     avcodec_free_context(&(this->context));
 
@@ -264,7 +256,7 @@ bool WFfmpegEncoderPrivate::openMemory()
 
 int WFfmpegEncoderPrivate::sendFrame(AVFrame * frame)
 {
-    AVFrame * input = getInput(frame);
+    AVFrame * input = (device) ? applyGraph(frame) : applyScale(frame);
 
     if (input == NULL) return AVERROR_UNKNOWN;
 
@@ -274,15 +266,6 @@ int WFfmpegEncoderPrivate::sendFrame(AVFrame * frame)
     input->pict_type = AV_PICTURE_TYPE_NONE;
 
     return avcodec_send_frame(context, input);
-}
-
-AVFrame * WFfmpegEncoderPrivate::getInput(AVFrame * frame)
-{
-    if (device)
-    {
-         return applyGraph(frame);
-    }
-    else return applyScale(frame);
 }
 
 // NOTE: A memory frame, when the GPU could not decode its stream, goes to the device first: a
@@ -337,14 +320,21 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
 
     if (scale == NULL) return NULL;
 
-    av_frame_unref(frameScaled);
+    // NOTE: The frame keeps its buffer, unless the encoder still holds it.
+    if (frameScaled->buf[0] == NULL || frameScaled->format != context->pix_fmt
+        ||
+        frameScaled->width != context->width || frameScaled->height != context->height)
+    {
+        av_frame_unref(frameScaled);
 
-    frameScaled->format = context->pix_fmt;
+        frameScaled->format = context->pix_fmt;
 
-    frameScaled->width  = context->width;
-    frameScaled->height = context->height;
+        frameScaled->width  = context->width;
+        frameScaled->height = context->height;
 
-    if (av_frame_get_buffer(frameScaled, 0) < 0) return NULL;
+        if (av_frame_get_buffer(frameScaled, 0) < 0) return NULL;
+    }
+    else if (av_frame_make_writable(frameScaled) < 0) return NULL;
 
     sws_scale(scale, frame->data, frame->linesize, 0, frame->height, frameScaled->data,
               frameScaled->linesize);

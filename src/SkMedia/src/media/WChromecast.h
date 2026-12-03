@@ -41,7 +41,7 @@ class WChromecastPrivate;
 //-------------------------------------------------------------------------------------------------
 
 // NOTE: A source played on a Chromecast, the relay streams it. Its interface is the FFmpeg
-//       player's, and so are the events it gives the backend.
+//       player's, and so are the events it gives the backend, its parent.
 class SK_MEDIA_EXPORT WChromecast : public QObject, public WPrivatable
 {
     Q_OBJECT
@@ -50,8 +50,6 @@ public:
     WChromecast(const WChromecastDevice & device, QObject * parent = NULL);
 
 public: // Interface
-    void setBackend(WAbstractBackend * backend);
-
     void setSource(const QString     & url,
                    const QString     & audio   = QString(),
                    const QStringList & options = QStringList(), bool loop = false);
@@ -86,6 +84,21 @@ protected: // Events
 
 private:
     W_DECLARE_PRIVATE(WChromecast)
+
+    Q_PRIVATE_SLOT(d_func(), void onEncrypted())
+    Q_PRIVATE_SLOT(d_func(), void onRead     ())
+
+    Q_PRIVATE_SLOT(d_func(), void onReady(const QString &, int, int))
+
+    Q_PRIVATE_SLOT(d_func(), void onTracks(const QList<WBackendTrack> &, int, int, qreal))
+
+    Q_PRIVATE_SLOT(d_func(), void onError      ())
+    Q_PRIVATE_SLOT(d_func(), void onSocketError())
+
+    Q_PRIVATE_SLOT(d_func(), void onSubtitle(bool))
+
+    Q_PRIVATE_SLOT(d_func(), void onTime())
+    Q_PRIVATE_SLOT(d_func(), void onBeat())
 };
 
 #include <private/WChromecast_p>
