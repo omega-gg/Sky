@@ -133,7 +133,7 @@ void WBackendManagerPrivate::init()
 
     QObject::connect(backend, SIGNAL(outputRemoved(int)), q, SLOT(onOutputRemoved(int)));
 
-    // NOTE: The Chromecast of the first backend shows the subtitle itself.
+    // NOTE: The first backend gets the subtitle, for an output that shows it itself.
     QObject::connect(q, SIGNAL(subtitleChanged()), q, SLOT(onSubtitle()));
 }
 

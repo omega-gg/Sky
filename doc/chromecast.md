@@ -251,7 +251,9 @@ What was built, and where it differs from the plan above.
 - The Default Media Receiver draws `OUTLINE` as a soft dark halo, not the apps' 1 pixel outline.
   It stays: the other edge types are offset or embossed shadows, and a true outline needs a
   receiver of our own.
-- A subtitle change restarts the stream at the current time, as the tracks are fixed at LOAD.
+- A subtitle change restarts the stream at the current time, as the tracks are fixed at LOAD. A
+  subtitle that fails to load, or none after none, keeps the stream: the restart only comes when
+  the track of the last LOAD changes. Tested with a missing SRT (one stream) and a real one (two).
 - A transcoded stream begins at the time asked: the relay decodes from the keyframe before it and
   drops the frames and the audio until then. A copied stream begins on that keyframe, so a long
   GOP goes back (2.8 s with a 10 s GOP). A separate audio input seeks back to that keyframe too,
@@ -296,6 +298,13 @@ What was built, and where it differs from the plan above.
 - The device certificate is not verified, so a message size above 64 KB (the Cast limit) or a
   field past its message drops the connection. A socket error stops the heartbeat, and the STOP
   goes only on a connected socket.
+- A lost connection (the TV off, the Wi-Fi gone) closes the socket and clears the transport and
+  the media session, then the next stream connects again: its LAUNCH and status send the LOAD.
+  Before, the next play sent its LOAD into the dead socket and waited for good. Not tested on a
+  device yet.
+- A new transport of our receiver (it started again between two statuses) clears the media
+  session, the LOAD gives the new one.
+- An image the device refuses posts an error at once, the transcode levels mean nothing for it.
 - A restart clears the pending LOAD, so a late answer to the previous one cannot take its media
   session. Once taken, the LOAD is cleared as well: a later status goes through by its session.
 - When another sender takes the device over, the transport is cleared, and an error is posted
@@ -361,7 +370,8 @@ What was built, and where it differs from the plan above.
   as before. The GPU path keeps both through `scale_d3d11`.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
-  frames, and the next stream starts from it.
+  frames, and the next stream starts from it. The ones before it are tried last, so an encoder
+  that failed once (nvenc at its session limit) can open again.
 - The memory and resized frames keep their buffer while their size and format stay and the
   encoder holds no reference (`av_frame_is_writable`), otherwise they get a new one:
   `av_frame_make_writable` copies the old data to write over it, which took the Intel memory path
@@ -370,7 +380,8 @@ What was built, and where it differs from the plan above.
 - The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
   resampler gives what it buffered only with new input, a call without input flushes its filter.
 - An input that ends before its first keyframe posts an error, the device would wait for good.
-- `getFrame` converts with BT.709 and the video range, as the local frame.
+- `getFrame` converts with BT.709 and the video range, as the local frame. `getFrameGray` is the
+  Y plane, as the local one: a frame we send is 8-bit YUV.
 - At the end of a file the decoders are drained before the encoders, a threaded or hardware
   decoder holds its last frames. A hub drains them at each loop, before the audio time is reset:
   those frames belong to the previous pass.
@@ -390,6 +401,8 @@ What was built, and where it differs from the plan above.
   API (parse, create the filters, set the device, apply the options, init, link), and
   `avfilter_graph_segment_link` returns the open pads, linked to the source and sink with
   `avfilter_link`.
+- The buffer source takes the color space and range of the first frame. Without them each graph
+  logged "Changing video frame properties on the fly", in the player's `applyDepth` as well.
 
 **Frames while casting**
 - `getFrame` and `getFrameGray` of the backend return the frame the TV shows, for a QR code scan
@@ -397,7 +410,7 @@ What was built, and where it differs from the plan above.
   whole 40 s video at once), so the last frame sent is not the one shown.
 - The relay keeps the video keyframes it writes, with their time in milliseconds, up to 16 MB. A
   call decodes the last keyframe at or before the TV time in the calling thread, with a decoder
-  opened again when the stream parameters change. Nothing runs when nobody asks.
+  opened again for each stream. Nothing runs when nobody asks.
 - In transcode mode a keyframe comes every 2 s. In copy mode it's the source GOP: a source with
   a keyframe every 10 s gives the frame at the start of those 10 s.
 

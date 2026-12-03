@@ -219,6 +219,8 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
 
     subtitle = NULL;
 
+    subtitled = false;
+
     relay = new WFfmpegRelay(q);
 
     // NOTE: The first Chromecast has no HEVC, as VLC's.
@@ -277,6 +279,12 @@ void WChromecastPrivate::startRelay(int at)
 
     clearMedia();
 
+    // NOTE: A lost connection opens again with the next stream, its status sends the LOAD.
+    if (socket->state() == QAbstractSocket::UnconnectedState)
+    {
+        socket->connectToHostEncrypted(device.address.toString(), device.port);
+    }
+
     relay->setTranscode((transcode > 0), (transcode > 1));
 
     relay->start(image ? 0 : at);
@@ -307,10 +315,17 @@ void WChromecastPrivate::clearMedia()
     timerTime.stop();
 }
 
-// NOTE: The connection is gone, nothing goes to the device anymore.
+// NOTE: The connection is gone, the next stream opens it again.
 void WChromecastPrivate::clearConnection()
 {
     timerBeat.stop();
+
+    socket->abort();
+
+    buffer.clear();
+
+    application = QString();
+    transport   = QString();
 
     media = -1;
 
@@ -386,7 +401,9 @@ void WChromecastPrivate::sendLoad()
 
     QJsonObject object;
 
-    if (hasSubtitle())
+    subtitled = hasSubtitle();
+
+    if (subtitled)
     {
         QJsonObject track;
 
@@ -547,6 +564,9 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         sendConnect(transport);
 
+        // NOTE: The receiver started again, its media session is gone.
+        media = -1;
+
         if (ready) sendLoad();
     }
     else if (name == CHROMECAST_MEDIA)
@@ -673,7 +693,7 @@ void WChromecastPrivate::setClock(bool running)
 //       the audio as well, from where it failed.
 void WChromecastPrivate::applyFallback()
 {
-    if (transcode == 2 || started == false)
+    if (transcode == 2 || started == false || image)
     {
         post(WFfmpegPlayer::EventError);
 
@@ -760,8 +780,6 @@ void WChromecastPrivate::onRead()
         {
             qWarning("WChromecastPrivate::onRead: Invalid message size.");
 
-            socket->abort();
-
             clearConnection();
 
             return;
@@ -832,9 +850,10 @@ void WChromecastPrivate::onSocketError()
     clearConnection();
 }
 
+// NOTE: The tracks are fixed at LOAD, the stream restarts when they change.
 void WChromecastPrivate::onSubtitle()
 {
-    if (started) startRelay(getTime());
+    if (started && (subtitled || hasSubtitle())) startRelay(getTime());
 }
 
 //-------------------------------------------------------------------------------------------------

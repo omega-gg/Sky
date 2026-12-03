@@ -169,6 +169,9 @@ public: // Variables
 
     WBackendSubtitle * subtitle;
 
+    // NOTE: The last LOAD has a subtitle track.
+    bool subtitled;
+
     QElapsedTimer alive;
 
     QTimer timerTime;

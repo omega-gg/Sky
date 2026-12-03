@@ -51,10 +51,13 @@ static const char * FFMPEGENCODER_NAMES[] =
 #else
     "h264_vaapi", "h264_nvenc", "h264_amf",
 #endif
-    "libopenh264", NULL
+    "libopenh264"
 };
 
-// NOTE: We start from the last encoder that opened, for memory frames and for the device ones.
+static const int FFMPEGENCODER_COUNT = sizeof(FFMPEGENCODER_NAMES) / sizeof(const char *);
+
+// NOTE: We start from the last encoder that opened, for memory frames and for the device ones,
+//       and try the ones before it last.
 static QAtomicInt FFMPEGENCODER_INDEX[2];
 
 static const AVRational FFMPEGENCODER_MSEC = { 1, 1000 };
@@ -421,8 +424,12 @@ bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parame
 
     QAtomicInt & index = FFMPEGENCODER_INDEX[(formatDevice != AV_PIX_FMT_NONE)];
 
-    for (int i = index.loadRelaxed(); FFMPEGENCODER_NAMES[i]; i++)
+    int start = index.loadRelaxed();
+
+    for (int n = 0; n < FFMPEGENCODER_COUNT; n++)
     {
+        int i = (start + n) % FFMPEGENCODER_COUNT;
+
         const char * name = FFMPEGENCODER_NAMES[i];
 
         const AVCodec * encoder = avcodec_find_encoder_by_name(name);

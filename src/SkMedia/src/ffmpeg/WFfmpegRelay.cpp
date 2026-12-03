@@ -131,8 +131,8 @@ static bool checkWebm(const AVStream * video, const AVStream * audio)
             (idAudio == AV_CODEC_ID_OPUS || idAudio == AV_CODEC_ID_VORBIS));
 }
 
-// NOTE: A memory frame becomes an image, RGB32 or Grayscale8. This takes the frame over.
-static QImage getImage(AVFrame * frame, AVPixelFormat format, QImage::Format formatImage)
+// NOTE: A memory frame becomes an RGB32 image. This takes the frame over.
+static QImage getImage(AVFrame * frame)
 {
     if (frame == NULL) return QImage();
 
@@ -141,7 +141,8 @@ static QImage getImage(AVFrame * frame, AVPixelFormat format, QImage::Format for
 
     SwsContext * context = sws_getContext(width, height,
                                           static_cast<AVPixelFormat> (frame->format),
-                                          width, height, format, SWS_BILINEAR, NULL, NULL, NULL);
+                                          width, height, AV_PIX_FMT_RGB32, SWS_BILINEAR, NULL,
+                                          NULL, NULL);
 
     QImage image;
 
@@ -152,7 +153,7 @@ static QImage getImage(AVFrame * frame, AVPixelFormat format, QImage::Format for
 
         sws_setColorspaceDetails(context, coefficients, 0, coefficients, 1, 0, 1 << 16, 1 << 16);
 
-        image = QImage(width, height, formatImage);
+        image = QImage(width, height, QImage::Format_RGB32);
 
         uint8_t * data[1] = { image.bits() };
 
@@ -988,8 +989,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 // NOTE: The audio goes to AAC, in stereo at 48 kHz.
 bool WFfmpegRelayPrivate::openAudio(AVStream * source)
 {
-    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0,
-                                &device);
+    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0, NULL);
 
     const AVCodec * encoder = avcodec_find_encoder(AV_CODEC_ID_AAC);
 
@@ -1796,14 +1796,24 @@ QImage WFfmpegRelay::getFrame(int time)
 {
     Q_D(WFfmpegRelay);
 
-    return getImage(d->getPeek(time), AV_PIX_FMT_RGB32, QImage::Format_RGB32);
+    return getImage(d->getPeek(time));
 }
 
 QImage WFfmpegRelay::getFrameGray(int time)
 {
     Q_D(WFfmpegRelay);
 
-    return getImage(d->getPeek(time), AV_PIX_FMT_GRAY8, QImage::Format_Grayscale8);
+    AVFrame * frame = d->getPeek(time);
+
+    if (frame == NULL) return QImage();
+
+    // NOTE: As the local frame, the Y plane: a frame we send is 8-bit YUV.
+    QImage image = QImage(frame->data[0], frame->width, frame->height, frame->linesize[0],
+                          QImage::Format_Grayscale8).copy();
+
+    av_frame_free(&frame);
+
+    return image;
 }
 
 //-------------------------------------------------------------------------------------------------

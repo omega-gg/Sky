@@ -82,6 +82,9 @@ bool WFfmpegGraph::create(const AVFrame * frame, const char * filter, AVBufferRe
     source->width  = frame->width;
     source->height = frame->height;
 
+    source->color_space = frame->colorspace;
+    source->color_range = frame->color_range;
+
     // NOTE: The filters keep the timestamps, any base does.
     source->time_base = av_make_q(1, 1000);
 
