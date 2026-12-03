@@ -266,7 +266,8 @@ The decisions, measurements and fixes behind the design, by area.
 - When another sender takes the device over, the transport is cleared, and an error is posted
   when a stream had started. Tested by launching YouTube on Room TV: an error during the stream,
   none after its end. The next stream sends LAUNCH again once ready, and a LAUNCH of the running
-  receiver keeps its session.
+  receiver keeps its session. A `LAUNCH_ERROR` is an error only when a stream started too, since
+  the cast launches as soon as the device is selected.
 - A track change restarts the cast when the relay's tracks change. The player's tracks can differ:
   after a quality change while casting, only the relay reset them.
 - A pause or a play asked while the device loads applies on its first status, and only then: a
