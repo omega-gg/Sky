@@ -31,6 +31,7 @@
 // Forward declarations
 class WFfmpegEncoderPrivate;
 struct AVCodecContext;
+struct AVCodecParameters;
 struct AVBufferRef;
 struct AVFrame;
 
@@ -47,9 +48,10 @@ public:
     WFfmpegEncoder();
 
 public: // Interface
-    // NOTE: The device the frames are decoded on, NULL for none, and the format of their memory.
-    bool open(AVBufferRef * device, int format, int width, int height, qreal frameRate,
-              int bitRate, bool header);
+    // NOTE: The device the frames are decoded on, NULL for none, and the parameters of their
+    //       source, for the format of their memory and their colors.
+    bool open(AVBufferRef * device, const AVCodecParameters * parameters, int width, int height,
+              qreal frameRate, int bitRate, bool header);
 
     void close();
 

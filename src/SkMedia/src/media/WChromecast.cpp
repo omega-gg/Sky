@@ -538,7 +538,7 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
             media = -1;
 
-            post(WFfmpegPlayer::EventError);
+            if (started) post(WFfmpegPlayer::EventError);
 
             return;
         }
@@ -1014,11 +1014,11 @@ bool WChromecast::setQuality(int height)
     return d->relay->setQuality(height);
 }
 
-void WChromecast::setTracks(int idVideo, int idAudio)
+bool WChromecast::setTracks(int idVideo, int idAudio)
 {
     Q_D(WChromecast);
 
-    d->relay->setTracks(idVideo, idAudio);
+    return d->relay->setTracks(idVideo, idAudio);
 }
 
 // NOTE: The subtitle loads as the backend's, its cues go to the device with the next start.

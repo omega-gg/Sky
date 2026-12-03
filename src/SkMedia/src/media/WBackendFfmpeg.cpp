@@ -1060,22 +1060,26 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 {
     Q_D(WBackendFfmpeg);
 
+    bool changed = d->player->setTracks(id, trackAudio());
+
 #ifndef SK_NO_CHROMECAST
-    if (d->cast) d->cast->setTracks(id, trackAudio());
+    if (d->cast) changed = d->cast->setTracks(id, trackAudio());
 #endif
 
-    if (d->player->setTracks(id, trackAudio()) && id != d->streamVideo) d->restart();
+    if (changed && id != d->streamVideo) d->restart();
 }
 
 /* virtual */ void WBackendFfmpeg::backendSetAudio(int id)
 {
     Q_D(WBackendFfmpeg);
 
+    bool changed = d->player->setTracks(trackVideo(), id);
+
 #ifndef SK_NO_CHROMECAST
-    if (d->cast) d->cast->setTracks(trackVideo(), id);
+    if (d->cast) changed = d->cast->setTracks(trackVideo(), id);
 #endif
 
-    if (d->player->setTracks(trackVideo(), id) && id != d->streamAudio) d->restart();
+    if (changed && id != d->streamAudio) d->restart();
 }
 
 //-------------------------------------------------------------------------------------------------

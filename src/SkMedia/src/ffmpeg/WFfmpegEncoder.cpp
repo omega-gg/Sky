@@ -163,8 +163,10 @@ void WFfmpegEncoderPrivate::init()
     context = NULL;
     device  = NULL;
 
-    format    = AV_PIX_FMT_NONE;
-    frameRate = 0;
+    format     = AV_PIX_FMT_NONE;
+    colorSpace = AVCOL_SPC_UNSPECIFIED;
+    colorRange = AVCOL_RANGE_UNSPECIFIED;
+    frameRate  = 0;
     bitRate   = 0;
     header    = false;
 
@@ -195,6 +197,10 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
     context->height = height;
 
     context->sample_aspect_ratio = av_make_q(1, 1);
+
+    // NOTE: The stream tells the colors of its source, the device converts it as the source.
+    context->colorspace  = static_cast<AVColorSpace> (colorSpace);
+    context->color_range = static_cast<AVColorRange> (colorRange);
 
     context->time_base = FFMPEGENCODER_MSEC;
     context->framerate = av_d2q(frameRate, 1000);
@@ -365,14 +371,19 @@ WFfmpegEncoder::WFfmpegEncoder() : WPrivatable(new WFfmpegEncoderPrivate(this))
 // Interface
 //-------------------------------------------------------------------------------------------------
 
-bool WFfmpegEncoder::open(AVBufferRef * device, int format, int width, int height,
-                          qreal frameRate, int bitRate, bool header)
+bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parameters, int width,
+                          int height, qreal frameRate, int bitRate, bool header)
 {
     Q_D(WFfmpegEncoder);
 
     close();
 
-    d->format    = format;
+    // NOTE: The frames of a device come to memory in NV12.
+    d->format = (device) ? AV_PIX_FMT_NV12 : parameters->format;
+
+    d->colorSpace = parameters->color_space;
+    d->colorRange = parameters->color_range;
+
     d->frameRate = frameRate;
     d->bitRate   = bitRate;
     d->header    = header;

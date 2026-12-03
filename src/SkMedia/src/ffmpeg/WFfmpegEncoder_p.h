@@ -77,6 +77,8 @@ public: // Variables
 
     // NOTE: The settings of the encoder, to open it again for memory frames.
     int   format;
+    int   colorSpace;
+    int   colorRange;
     qreal frameRate;
     int   bitRate;
     bool  header;

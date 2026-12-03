@@ -254,7 +254,9 @@ What was built, and where it differs from the plan above.
 - A subtitle change restarts the stream at the current time, as the tracks are fixed at LOAD.
 - A transcoded stream begins at the time asked: the relay decodes from the keyframe before it and
   drops the frames and the audio until then. A copied stream begins on that keyframe, so a long
-  GOP goes back (2.8 s with a 10 s GOP).
+  GOP goes back (2.8 s with a 10 s GOP). A separate audio input seeks back to that keyframe too,
+  or the audio would begin at the time asked. Room TV transcodes every YouTube format, so this
+  path is not tested on it yet.
 - The start is the time of the keyframe's dts, the one the relay shifts the packets by. With its
   pts, a source with B frames put the TV time and the cues 80 ms off (H264 High 25 fps, two B
   frames). The first keyframe of a file can start a little before 0, the cues keep that and the
@@ -296,9 +298,12 @@ What was built, and where it differs from the plan above.
   goes only on a connected socket.
 - A restart clears the pending LOAD, so a late answer to the previous one cannot take its media
   session. Once taken, the LOAD is cleared as well: a later status goes through by its session.
-- When another sender takes the device over, the transport is cleared and an error posted. The
-  next stream sends LAUNCH again once ready, and a LAUNCH of the running receiver keeps its
-  session.
+- When another sender takes the device over, the transport is cleared, and an error is posted
+  when a stream had started. Tested by launching YouTube on Room TV: an error during the stream,
+  none after its end. The next stream sends LAUNCH again once ready, and a LAUNCH of the running
+  receiver keeps its session.
+- A track change restarts the cast when the relay's tracks change. The player's tracks can differ:
+  after a quality change while casting, only the relay reset them.
 - Switching to the device mid-play clears the local frame, as a cast started from stop.
 - A pause or a play asked while the device loads applies on its first status, and only then: a
   later status comes from the device, a pause or a play from its remote stays.
@@ -347,6 +352,10 @@ What was built, and where it differs from the plan above.
   may stay P010 for an encoder that wants NV12.
 - The peak bit rate is capped at the bit rate over a second (`rc_max_rate`, `rc_buffer_size`),
   so a link that takes the bit rate takes the stream. Without it, a busy scene spiked above it.
+- A rate above 30 fps is divided evenly (60 to 30, 50 to 25) and the encoder gets that rate: a
+  50 fps source went out at 25 while the encoder was told 30. Tested with a 50 fps MPEG-2 file.
+- The encoder takes the color space and range of the source, so the device converts its frames as
+  the source's.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
   frames, and the next stream starts from it.
@@ -360,7 +369,7 @@ What was built, and where it differs from the plan above.
 - An input that ends before its first keyframe posts an error, the device would wait for good.
 - `getFrame` converts with BT.709 and the video range, as the local frame.
 - At the end of a file the decoders are drained before the encoders, a threaded or hardware
-  decoder holds its last frames.
+  decoder holds its last frames. A hub drains them at each loop.
 - A separate audio source without an audio stream is closed, so the video plays alone. A cover
   (an MP3 or M4A picture) is not a video, as in the download.
 - A GPU that cannot decode a codec its decoder takes (AV1 on a GTX 10xx) fails the first packet:
@@ -439,5 +448,6 @@ What was built, and where it differs from the plan above.
 - MotionMonkey, MotionBox and Sky-runtime compile the 3 classes, `WFfmpegGraph` and
   `WFfmpegEncoder`. HelloSky and tevolution compile them with `WFfmpegDownload`, which they did
   not have. tevo (no QML, no `WBackendSubtitle`) defines `SK_NO_FFMPEGRELAY`, which implies
-  `SK_NO_CHROMECAST`, and compiles `WFfmpegGraph` for the player.
+  `SK_NO_CHROMECAST`, and compiles `WFfmpegGraph` for the player. `SK_NO_BACKENDSUBTITLE` implies
+  it as well, the cast loads its subtitle with `WBackendSubtitle`.
 - With `SK_VLC`, `Sk.h` also defines `SK_NO_FFMPEGGRAPH` and `SK_NO_FFMPEGENCODER`.

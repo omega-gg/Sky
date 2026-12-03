@@ -70,9 +70,9 @@ public: // Interface
 
     bool setQuality(int height);
 
-    void setTracks(int idVideo, int idAudio);
+    bool setTracks(int idVideo, int idAudio);
 
-    // NOTE: The subtitle goes as a WebVTT track, it applies from the next start on.
+    // NOTE: The subtitle goes as a WebVTT track, a change restarts the stream at the current time.
     void setSubtitle(const QString & url);
 
     // NOTE: The keyframe the device shows, for a scan (see WFfmpegRelay::getFrame).

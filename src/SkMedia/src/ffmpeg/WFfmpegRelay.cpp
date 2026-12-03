@@ -652,20 +652,18 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
     avio_flush(io);
 
-    if (video.stream)
-    {
-        QMutexLocker locker(&mutex);
-
-        avcodec_parameters_copy(parameters, video.stream->codecpar);
-
-        parametersId++;
-    }
-
     QByteArray name = QByteArray((sourceVideo) ? "video/" : "audio/")
                       +
                       ((webm) ? "webm" : "x-matroska");
 
     mutex.lock();
+
+    if (video.stream)
+    {
+        avcodec_parameters_copy(parameters, video.stream->codecpar);
+
+        parametersId++;
+    }
 
     type = name;
 
@@ -714,8 +712,20 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
             result = WFfmpegDownloadPrivate::readInputs(inputs);
 
-            if (video.decoder) avcodec_flush_buffers(video.decoder);
-            if (audio.decoder) avcodec_flush_buffers(audio.decoder);
+            // NOTE: The decoders give their last frames before the next pass.
+            if (video.encoder)
+            {
+                writePacket(&video, NULL);
+
+                avcodec_flush_buffers(video.decoder);
+            }
+
+            if (audio.encoder)
+            {
+                writePacket(&audio, NULL);
+
+                avcodec_flush_buffers(audio.decoder);
+            }
 
             continue;
         }
@@ -761,6 +771,28 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
                         begin += at - timeStart;
 
                         timeStart = at;
+                    }
+                    // NOTE: A copied video begins on its keyframe, a separate audio goes back to
+                    //       it.
+                    else if (video.encoder == NULL && sourceVideo && at > 0)
+                    {
+                        for (int i = 0; i < inputs->count(); i++)
+                        {
+                            WFfmpegDownloadInput * other = &((*inputs)[i]);
+
+                            if (other->video != -1) continue;
+
+                            WFfmpegBase base = WFfmpegPlayerPrivate::getBase(
+                                                   other->format->streams[other->audio]);
+
+                            av_seek_frame(other->format, other->audio,
+                                          WFfmpegPlayerPrivate::getTimestamp(base, timeStart),
+                                          AVSEEK_FLAG_BACKWARD);
+
+                            av_packet_unref(other->packet);
+
+                            WFfmpegDownloadPrivate::readInput(other);
+                        }
                     }
 
                     int length;
@@ -835,7 +867,8 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 //-------------------------------------------------------------------------------------------------
 
 // NOTE: The video decodes on the platform's 'device' when it takes the codec, as the player's,
-//       otherwise, or without a 'device', in software with 'threads'.
+//       otherwise, or without a 'device', in software with 'threads'. Android decodes with
+//       MediaCodec in all cases.
 /* static */ AVCodecContext *
 WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFfmpegBase & base,
                                  int threads, AVBufferRef ** device)
@@ -896,9 +929,6 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 
     AVBufferRef * device = video.decoder->hw_device_ctx;
 
-    // NOTE: The frames of a device come to memory in NV12.
-    int format = (device) ? AV_PIX_FMT_NV12 : parameters->format;
-
     // NOTE: The size fits the maximum width and height with square pixels, in even numbers.
     int width  = parameters->width;
     int height = parameters->height;
@@ -924,9 +954,15 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
     width  &= ~1;
     height &= ~1;
 
+    // NOTE: Above 30 frames per second one frame in 2 or more goes, so the rate stays even: 60
+    //       gives 30, 50 gives 25.
     qreal rate = frameRate;
 
-    if (rate <= 0 || rate > FFMPEGRELAY_RATE) rate = FFMPEGRELAY_RATE;
+    if (rate > 0)
+    {
+         rate /= qCeil(rate / FFMPEGRELAY_RATE);
+    }
+    else rate = FFMPEGRELAY_RATE;
 
     int bitRate;
 
@@ -934,7 +970,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
     else if (height > 480) bitRate = 4000000;
     else                   bitRate = 2000000;
 
-    if (encoder.open(device, format, width, height, rate, bitRate,
+    if (encoder.open(device, parameters, width, height, rate, bitRate,
                      (output->oformat->flags & AVFMT_GLOBALHEADER)) == false) return false;
 
     video.encoder = encoder.context();
@@ -1086,10 +1122,13 @@ int WFfmpegRelayPrivate::encodeVideo(AVFrame * frame)
 
     qint64 time = av_rescale_q(timestamp, video.source->time_base, FFMPEGRELAY_MSEC) + shift;
 
-    // NOTE: The frames beyond 30 per second are dropped.
+    // NOTE: The frames beyond the rate of the encoder are dropped, a millisecond early for the
+    //       rounding.
     if (time < timeVideo) return 0;
 
-    timeVideo = time + FFMPEGRELAY_FRAME;
+    AVRational rate = video.encoder->framerate;
+
+    timeVideo = time + av_rescale(1000, rate.den, rate.num) - 1;
 
     frame->pts = time;
 
@@ -1696,12 +1735,19 @@ bool WFfmpegRelay::setQuality(int height)
     return true;
 }
 
-void WFfmpegRelay::setTracks(int idVideo, int idAudio)
+// NOTE: As the player's, it applies from the next start on.
+bool WFfmpegRelay::setTracks(int idVideo, int idAudio)
 {
     Q_D(WFfmpegRelay);
 
-    d->source.idVideo = idVideo;
-    d->source.idAudio = idAudio;
+    WFfmpegRelaySource & source = d->source;
+
+    if (source.idVideo == idVideo && source.idAudio == idAudio) return false;
+
+    source.idVideo = idVideo;
+    source.idAudio = idAudio;
+
+    return true;
 }
 
 void WFfmpegRelay::setCodecs(const QStringList & codecs)

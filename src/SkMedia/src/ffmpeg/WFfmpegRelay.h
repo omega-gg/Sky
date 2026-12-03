@@ -70,7 +70,7 @@ public: // Interface
 
     bool setQuality(int height);
 
-    void setTracks(int idVideo, int idAudio);
+    bool setTracks(int idVideo, int idAudio);
 
     // NOTE: The FFmpeg names of the codecs the device decodes, the other streams are transcoded.
     void setCodecs(const QStringList & codecs);
