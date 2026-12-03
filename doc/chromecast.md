@@ -128,12 +128,14 @@ and `SK_NO_FFMPEGGRAPH`, and `SK_NO_FFMPEGRELAY` or `SK_NO_BACKENDSUBTITLE` impl
   so a change restarts the stream.
 
 ## Testing
-The test lives in `Sky-runtime/test`. `sky.exe` needs the Qt bin folders on its PATH.
+The test lives in `Sky-runtime/test`, with its media and logs in `test/chromecast` (`media` and
+`log`, ignored by git). `sky.exe` needs the Qt bin folders on its PATH.
 
 **`sky-cast.sky`** runs on top of the player:
-`bin/sky.exe test/sky-cast.sky <video> [options]`. It scans, selects the device by its name, plays
-the video and logs each event with a `CAST` prefix: start, playing, stateLoad, duration, the time
-every second, ended and error. While the device plays, it calls `getFrameGray` and `getFrame`
+`bin/sky.exe test/sky-cast.sky <video> [options]`. The video is a URL, a path, or a file name of
+`chromecast/media`. It scans, selects the device by its name, plays the video and logs each event
+with a `CAST` prefix: start, playing, stateLoad, duration, the time every second, ended and
+error. While the device plays, it calls `getFrameGray` and `getFrame`
 every 3 s (`CAST peek`).
 
 | Option | Effect |
@@ -150,12 +152,13 @@ every 3 s (`CAST peek`).
 - `cast.py <address> status|media|stop|launch <appId>`: a second sender. `media` gives the
   receiver's status with its `videoInfo` (the size the device decodes), `stop` stops our media
   session as another sender would, and `launch 233637DE` takes the device over with YouTube.
-- `media.py <folder>`: the test media, with PyAV, numpy, qrcode and Pillow. H264 High and MPEG-2
-  1080p25 (copy and transcode), a QR code per second (`getFrame`), HEVC 10-bit, 50 fps MPEG-2,
-  SVT-AV1, H264 with ADTS AAC in MPEG-TS, an MP3 with a cover, AAC from 5.1 to stereo at 20 s, an
-  HLS master of two variants (serve its folder with `python -m http.server`) and two SRT files.
-- `measure.ps1 -Video <file> -Log <file> [-Options ...] [-From 15] [-To 45]`: runs the test and
-  gives the CPU and memory of `sky.exe` between two times.
+- `media.py [folder]`: the test media, in `chromecast/media` by default, with PyAV, numpy, qrcode
+  and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second
+  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, H264 with ADTS AAC in MPEG-TS, an MP3 with a
+  cover, AAC from 5.1 to stereo at 20 s, an HLS master of two variants (serve its folder with
+  `python -m http.server`) and two SRT files.
+- `measure.ps1 -Video <file> [-Log <file>] [-Options ...] [-From 15] [-To 45]`: runs the test
+  and gives the CPU and memory of `sky.exe` between two times, its log in `chromecast/log`.
 
 **Status**
 - Tested on Room TV (model "Chromecast", no HEVC), Windows with nvenc: copy, transcode and its
