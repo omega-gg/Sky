@@ -644,8 +644,8 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
     {
         bool running = (state == "PLAYING");
 
-        // NOTE: A pause asked while the device loaded applies now.
-        if (running && playing == false) sendMedia("PAUSE");
+        // NOTE: A pause or a play asked while the device loaded applies now.
+        if (loaded == false && running != playing) sendMedia((playing) ? "PLAY" : "PAUSE");
 
         loaded = true;
 
@@ -1007,11 +1007,11 @@ void WChromecast::clearProxy()
     d->relay->clearProxy();
 }
 
-void WChromecast::setQuality(int height)
+bool WChromecast::setQuality(int height)
 {
     Q_D(WChromecast);
 
-    d->relay->setQuality(height);
+    return d->relay->setQuality(height);
 }
 
 void WChromecast::setTracks(int idVideo, int idAudio)

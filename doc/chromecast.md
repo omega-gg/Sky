@@ -300,6 +300,13 @@ What was built, and where it differs from the plan above.
   next stream sends LAUNCH again once ready, and a LAUNCH of the running receiver keeps its
   session.
 - Switching to the device mid-play clears the local frame, as a cast started from stop.
+- A pause or a play asked while the device loads applies on its first status, and only then: a
+  later status comes from the device, a pause or a play from its remote stays.
+- The quality of a variant list (HLS master) is the relay's while casting: `setQuality` resets
+  its tracks when the last stream had variants, as the player's. Tested on Room TV with a
+  local master of two H264 variants: 1280x720, then 640x360 after the change.
+- A relay restart on that HLS VOD (one 60 s segment) starts again from 0, a seek or a subtitle
+  as well. It is not fixed yet.
 
 **Sources (deviation)**
 - No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
@@ -350,6 +357,8 @@ What was built, and where it differs from the plan above.
   once per stream.
 - The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
   resampler gives what it buffered only with new input, a call without input flushes its filter.
+- An input that ends before its first keyframe posts an error, the device would wait for good.
+- `getFrame` converts with BT.709 and the video range, as the local frame.
 - At the end of a file the decoders are drained before the encoders, a threaded or hardware
   decoder holds its last frames.
 - A separate audio source without an audio stream is closed, so the video plays alone. A cover

@@ -146,6 +146,11 @@ static QImage getImage(AVFrame * frame, AVPixelFormat format, QImage::Format for
 
     if (context)
     {
+        // NOTE: As the local frame, with the BT.709 video range.
+        const int * coefficients = sws_getCoefficients(SWS_CS_ITU709);
+
+        sws_setColorspaceDetails(context, coefficients, 0, coefficients, 1, 0, 1 << 16, 1 << 16);
+
         image = QImage(width, height, formatImage);
 
         uint8_t * data[1] = { image.bits() };
@@ -279,6 +284,8 @@ void WFfmpegRelayPrivate::init()
 
     parametersId = 0;
 
+    hasVariants = false;
+
     decoderPeek = NULL;
     devicePeek  = NULL;
 
@@ -374,11 +381,9 @@ void WFfmpegRelayPrivate::runMux(int session, int at)
     // NOTE: The inputs follow the output, as the player's.
     if (current.output == WAbstractBackend::OutputAudio)
     {
-        if (current.audio.isEmpty())
-        {
-             result = openInput(&inputs, current.url, false, true);
-        }
-        else result = openInput(&inputs, current.audio, false, true);
+        const QString & url = (current.audio.isEmpty()) ? current.url : current.audio;
+
+        result = openInput(&inputs, url, false, true);
     }
     else if (current.output == WAbstractBackend::OutputVideo || current.audio.isEmpty())
     {
@@ -489,6 +494,13 @@ bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const 
 
     if (video)
     {
+        // NOTE: A variant list (HLS) has a program per variant.
+        mutex.lock();
+
+        hasVariants = (format->nb_programs > 1);
+
+        mutex.unlock();
+
         indexVideo = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_VIDEO,
                                                               current.idVideo, -1,
                                                               current.quality));
@@ -787,7 +799,8 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
         if (abort.loadRelaxed()) result = AVERROR_EXIT;
     }
 
-    if (result < 0) return false;
+    // NOTE: An input that ends before its first keyframe has nothing to play.
+    if (result < 0 || ready == false) return false;
 
     // NOTE: The decoders give their last frames, then the encoders their last packets.
     if (video.encoder)
@@ -975,7 +988,8 @@ bool WFfmpegRelayPrivate::openAudio(AVStream * source)
     //       The encoder takes its frames from the FIFO.
     resample = swr_alloc();
 
-    fifo = av_audio_fifo_alloc(AV_SAMPLE_FMT_FLTP, 2, context->frame_size);
+    fifo = av_audio_fifo_alloc(context->sample_fmt, context->ch_layout.nb_channels,
+                               context->frame_size);
 
     frameResample = getFrameAudio(context, FFMPEGRELAY_SAMPLE_RATE);
     frameAudio    = getFrameAudio(context, context->frame_size);
@@ -1576,6 +1590,10 @@ void WFfmpegRelay::setSource(const QString & url, const QString     & audio,
     {
         source.idVideo = -1;
         source.idAudio = -1;
+
+        QMutexLocker locker(&d->mutex);
+
+        d->hasVariants = false;
     }
 
     source.url   = url;
@@ -1661,11 +1679,21 @@ void WFfmpegRelay::clearProxy()
     d->source.proxy = QByteArray();
 }
 
-void WFfmpegRelay::setQuality(int height)
+// NOTE: The tracks of a variant list follow the quality, as the player's.
+bool WFfmpegRelay::setQuality(int height)
 {
     Q_D(WFfmpegRelay);
 
     d->source.quality = height;
+
+    QMutexLocker locker(&d->mutex);
+
+    if (d->hasVariants == false) return false;
+
+    d->source.idVideo = -1;
+    d->source.idAudio = -1;
+
+    return true;
 }
 
 void WFfmpegRelay::setTracks(int idVideo, int idAudio)

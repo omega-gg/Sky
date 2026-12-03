@@ -1019,15 +1019,17 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     //       list follow the quality, we forget the ones picked.
     int height = qualityToString(quality).toInt();
 
-    if (d->player->setQuality(height))
+    bool variants = d->player->setQuality(height);
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) variants = d->cast->setQuality(height);
+#endif
+
+    if (variants)
     {
         d->trackVideo = -1;
         d->trackAudio = -1;
     }
-
-#ifndef SK_NO_CHROMECAST
-    if (d->cast) d->cast->setQuality(height);
-#endif
 
     d->restart();
 }

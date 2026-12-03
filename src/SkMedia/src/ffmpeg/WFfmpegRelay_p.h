@@ -182,7 +182,7 @@ public: // Variables
     QThread * threadServe;
     QThread * threadMux;
 
-    // NOTE: The mutex guards what the threads share, from here to 'parametersId'.
+    // NOTE: The mutex guards what the threads share, from here to 'hasVariants'.
     QMutex         mutex;
     QWaitCondition condition;
 
@@ -223,6 +223,8 @@ public: // Variables
     AVCodecParameters * parameters;
 
     int parametersId;
+
+    bool hasVariants;
 
     // NOTE: The client of the stream and its position, for the serve thread alone.
     QTcpSocket * client;

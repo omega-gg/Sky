@@ -68,7 +68,7 @@ public: // Interface
     void setProxy(const QString & host, const QString & password = QString());
     void clearProxy();
 
-    void setQuality(int height);
+    bool setQuality(int height);
 
     void setTracks(int idVideo, int idAudio);
 
