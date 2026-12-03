@@ -38,7 +38,7 @@
 
 static const char * CHROMECASTSCANNER_SERVICE = "_googlecast._tcp";
 
-#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) == false
+#if defined(Q_OS_MACOS) == false && defined(Q_OS_IOS) == false
 
 static const char * CHROMECASTSCANNER_DOMAIN = "_googlecast._tcp.local";
 

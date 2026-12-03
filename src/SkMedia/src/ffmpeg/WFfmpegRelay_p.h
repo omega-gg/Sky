@@ -165,7 +165,8 @@ public: // Functions
 
 public: // Static functions
     static AVCodecContext * openDecoder(const AVCodecParameters * parameters,
-                                        const WFfmpegBase        & base, int threads);
+                                        const WFfmpegBase        & base, int threads,
+                                        AVBufferRef ** device);
 
     static int interrupt(void * data);
 
@@ -239,8 +240,12 @@ public: // Variables
 
     WFfmpegEncoder encoder;
 
+    // NOTE: The device of the video decoder, it stays from a stream to the next one.
+    AVBufferRef * device;
+
     // NOTE: The keyframes decoder of getFrame, in its thread, for the parameters 'decoderId'.
     AVCodecContext * decoderPeek;
+    AVBufferRef    * devicePeek;
 
     int decoderId;
 

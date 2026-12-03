@@ -236,7 +236,7 @@ What was built, and where it differs from the plan above.
 **Reuse**
 - `WFfmpegPlayerPrivate` statics: `getTracks` (the track loop of `applyReady`),
   `getDecoderHardware` (the video decoder of the platform) and `createDevice` (its
-  `FFMPEGPLAYER_DEVICE` device, when it decodes that codec).
+  `FFMPEGPLAYER_DEVICE` device, when it decodes that codec, kept from a stream to the next).
 - `WFfmpegDownloadPrivate::openFormat`: the open step of `openInput`, shared with the relay, as
   `appendInput` (the input of a video and an audio stream). The relay also takes `readInputs`,
   `getInput` (the earliest packet), `getPacketTime` and `closeInputs`.
@@ -291,6 +291,11 @@ What was built, and where it differs from the plan above.
   the cast plays on, the current output is -1, and `WAbstractBackend::addOutput` selects it again
   when a scan finds the device. Keeping the device we cast to left its output in the list for good
   once we switched back.
+- The device certificate is not verified, so a message size above 64 KB (the Cast limit) or a
+  field past its message drops the connection. A socket error stops the heartbeat, and the STOP
+  goes only on a connected socket.
+- A restart clears the pending LOAD, so a late answer to the previous one cannot take its media
+  session.
 
 **Sources (deviation)**
 - No `SourceSafe` when casting: the relay takes separate video and audio and transcodes what the
@@ -306,9 +311,11 @@ What was built, and where it differs from the plan above.
 **Transcode (deviation)**
 - The decoder takes the platform device when `createDevice` gives one for that codec, otherwise
   it decodes in software with as many threads as cores. Android uses the `*_mediacodec` decoders,
-  as the player.
+  as the player. The device stays from a stream to the next one, as the player's, since each seek
+  starts a new stream.
 - `WFfmpegEncoder` (H264) holds the encoder and its input path, `WFfmpegGraph` a video filter
-  graph, shared with the player's `applyDepth`. The relay only decodes and muxes.
+  graph, shared with the player's `applyDepth`. The relay decodes, encodes the audio (AAC) and
+  muxes.
 - **Zero copy:** when the encoder takes the frames of the decoder's device, it gets a frames
   context of that device (NV12, the output size) and the frames stay on the GPU, resized by the
   device's filter: `scale_d3d11` (d3d11va, to `h264_nvenc`, `h264_amf` or `h264_mf`),
@@ -339,6 +346,8 @@ What was built, and where it differs from the plan above.
   once per stream.
 - The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
   resampler gives what it buffered only with new input, a call without input flushes its filter.
+- A new audio layout or rate (a live stream that switches between 5.1 and stereo) makes the
+  resampler refuse the frame with `AVERROR_INPUT_CHANGED`: `swr_close` lets it take the new one.
 - **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its
   init, and `avfilter_graph_parse_ptr` initializes the filters. `WFfmpegGraph` uses the segment
   API (parse, create the filters, set the device, apply the options, init, link), and
@@ -388,7 +397,8 @@ What was built, and where it differs from the plan above.
 
 **Serving**
 - The relay URL is `/<token>/<session>` for the stream and `/<token>/<session>.vtt` for the
-  subtitle, with a random token per relay. A request for another session gets a 404.
+  subtitle, with a random token per relay. A request for another session gets a 404. A relay
+  that cannot listen posts an error at each start.
 - The serve thread owns the sockets. The mux thread waits in the AVIO write callback while it is
   2 MB ahead of what was sent, and wakes the client with a queued call when it waits for data.
 - Windows asks once to let the app through its firewall when the relay listens: the device must

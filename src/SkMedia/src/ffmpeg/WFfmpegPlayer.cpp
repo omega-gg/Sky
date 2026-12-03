@@ -2770,17 +2770,16 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
 #ifndef Q_OS_ANDROID
 
-// NOTE: The device of the platform, when the decoder decodes on it.
-/* static */ AVBufferRef * WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder)
+// NOTE: The device of the platform, when the decoder decodes on it. It stays from a stream to the
+//       next one, creating and releasing it is slow.
+/* static */ bool
+WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder, AVBufferRef ** device)
 {
-    AVBufferRef * device = NULL;
+    if (getHardware(decoder, FFMPEGPLAYER_DEVICE) == AV_PIX_FMT_NONE) return false;
 
-    if (getHardware(decoder, FFMPEGPLAYER_DEVICE) != AV_PIX_FMT_NONE)
-    {
-        av_hwdevice_ctx_create(&device, FFMPEGPLAYER_DEVICE, NULL, NULL, 0);
-    }
+    if (*device) return true;
 
-    return device;
+    return (av_hwdevice_ctx_create(device, FFMPEGPLAYER_DEVICE, NULL, NULL, 0) >= 0);
 }
 
 #endif

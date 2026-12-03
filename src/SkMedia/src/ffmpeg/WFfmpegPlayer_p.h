@@ -230,7 +230,7 @@ public: // Static functions
     static const AVCodec * getDecoderHardware(int id);
 
 #ifndef Q_OS_ANDROID
-    static AVBufferRef * createDevice(const AVCodec * decoder);
+    static bool createDevice(const AVCodec * decoder, AVBufferRef ** device);
 #endif
 
 #ifdef Q_OS_LINUX

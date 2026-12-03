@@ -203,6 +203,9 @@ WFfmpegRelayPrivate::WFfmpegRelayPrivate(WFfmpegRelay * p) : WPrivate(p) {}
 
     avcodec_free_context(&decoderPeek);
 
+    av_buffer_unref(&device);
+    av_buffer_unref(&devicePeek);
+
     if (threadServe == NULL) return;
 
     threadServe->quit();
@@ -259,6 +262,8 @@ void WFfmpegRelayPrivate::init()
     clearCodec(&video);
     clearCodec(&audio);
 
+    device = NULL;
+
     packet = NULL;
 
     frame         = NULL;
@@ -275,6 +280,7 @@ void WFfmpegRelayPrivate::init()
     parametersId = 0;
 
     decoderPeek = NULL;
+    devicePeek  = NULL;
 
     decoderId = 0;
 }
@@ -310,7 +316,10 @@ void WFfmpegRelayPrivate::runServe()
 {
     QTcpServer tcp;
 
-    tcp.listen(QHostAddress::AnyIPv4);
+    if (tcp.listen(QHostAddress::AnyIPv4) == false)
+    {
+        qWarning("WFfmpegRelayPrivate::runServe: Cannot listen: %s.", tcp.errorString().C_STR);
+    }
 
     QObject::connect(&tcp, &QTcpServer::newConnection, [this, &tcp]
     {
@@ -785,28 +794,30 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: The video decodes on the platform's device when it takes the codec, as the player's,
+// NOTE: The video decodes on the platform's 'device' when it takes the codec, as the player's,
 //       otherwise in software with 'threads'.
 /* static */ AVCodecContext *
 WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFfmpegBase & base,
-                                 int threads)
+                                 int threads, AVBufferRef ** device)
 {
     AVCodecID id = parameters->codec_id;
 
     const AVCodec * decoder = avcodec_find_decoder(id);
 
-    AVBufferRef * device = NULL;
+    bool hardware = false;
 
     if (parameters->codec_type == AVMEDIA_TYPE_VIDEO)
     {
         const AVCodec * decoderHardware = WFfmpegPlayerPrivate::getDecoderHardware(id);
 
 #ifdef Q_OS_ANDROID
+        Q_UNUSED(device);
+
         if (decoderHardware) decoder = decoderHardware;
 #else
-        device = WFfmpegPlayerPrivate::createDevice(decoderHardware);
+        hardware = WFfmpegPlayerPrivate::createDevice(decoderHardware, device);
 
-        if (device) decoder = decoderHardware;
+        if (hardware) decoder = decoderHardware;
 #endif
     }
 
@@ -819,9 +830,9 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
     context->pkt_timebase = av_make_q(base.num, base.den);
 
     // NOTE: FFmpeg picks the hardware format of the device.
-    if (device)
+    if (hardware)
     {
-         context->hw_device_ctx = device;
+         context->hw_device_ctx = av_buffer_ref(*device);
     }
     else context->thread_count = threads;
 
@@ -836,7 +847,8 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 //       frames of a device stay on the GPU when the encoder takes them.
 bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 {
-    video.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0);
+    video.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0,
+                                &device);
 
     if (video.decoder == NULL) return false;
 
@@ -899,7 +911,8 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 // NOTE: The audio goes to AAC, in stereo at 48 kHz.
 bool WFfmpegRelayPrivate::openAudio(AVStream * source)
 {
-    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0);
+    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0,
+                                &device);
 
     const AVCodec * encoder = avcodec_find_encoder(AV_CODEC_ID_AAC);
 
@@ -1039,8 +1052,18 @@ int WFfmpegRelayPrivate::encodeAudio(AVFrame * frame)
 
     frameResample->nb_samples = FFMPEGRELAY_SAMPLE_RATE;
 
+    int result = swr_convert_frame(resample, frameResample, frame);
+
+    // NOTE: The resampler takes a new layout or rate once closed, a live stream may switch.
+    if (result == AVERROR_INPUT_CHANGED)
+    {
+        swr_close(resample);
+
+        result = swr_convert_frame(resample, frameResample, frame);
+    }
+
     // NOTE: A frame the resampler refuses is skipped.
-    if (swr_convert_frame(resample, frameResample, frame) < 0) return 0;
+    if (result < 0) return 0;
 
     av_audio_fifo_write(fifo, reinterpret_cast<void **> (frameResample->data),
                         frameResample->nb_samples);
@@ -1207,7 +1230,7 @@ AVFrame * WFfmpegRelayPrivate::getPeek(int time)
 
         WFfmpegBase base = { 1, 1000, 0 };
 
-        decoderPeek = openDecoder(copy, base, 1);
+        decoderPeek = openDecoder(copy, base, 1, &devicePeek);
 
         avcodec_parameters_free(&copy);
     }
@@ -1541,6 +1564,14 @@ void WFfmpegRelay::start(int at)
     d->clearSession();
 
     int session = d->session;
+
+    // NOTE: Without a port the device cannot reach the stream.
+    if (d->port == 0)
+    {
+        d->post(session, WFfmpegPlayer::EventError);
+
+        return;
+    }
 
     d->threadMux = QThread::create([d, session, at] { d->runMux(session, at); });
 

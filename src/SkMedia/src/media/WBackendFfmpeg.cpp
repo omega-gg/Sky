@@ -1078,7 +1078,7 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
 
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: The scanner lives while we scan. Its devices go when it stops, except the one we cast to.
+// NOTE: The scanner lives while we scan. Its devices go when it stops.
 /* virtual */ void WBackendFfmpeg::backendSetScanOutput(bool enabled)
 {
 #ifdef SK_NO_CHROMECAST

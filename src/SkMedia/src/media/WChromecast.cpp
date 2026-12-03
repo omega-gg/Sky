@@ -66,6 +66,9 @@ static const int CHROMECAST_STOP = 5000;
 
 static const int CHROMECAST_TRACK = 1;
 
+// NOTE: A Cast message is 64 KB at most.
+static const int CHROMECAST_MESSAGE = 65536;
+
 //-------------------------------------------------------------------------------------------------
 // Static functions
 
@@ -155,7 +158,7 @@ WChromecastPrivate::WChromecastPrivate(WChromecast * p) : WPrivate(p) {}
 
     QObject::disconnect(socket, NULL, q, NULL);
 
-    if (application.isEmpty() == false)
+    if (application.isEmpty() == false && socket->state() == QAbstractSocket::ConnectedState)
     {
         QJsonObject object;
 
@@ -168,9 +171,9 @@ WChromecastPrivate::WChromecastPrivate(WChromecast * p) : WPrivate(p) {}
         //       device plays on.
         socket->setParent(NULL);
 
-        QObject::connect(socket, &QAbstractSocket::disconnected, socket, &QObject::deleteLater);
+        QObject::connect(socket, SIGNAL(disconnected()), socket, SLOT(deleteLater()));
 
-        QTimer::singleShot(CHROMECAST_STOP, socket, &QObject::deleteLater);
+        QTimer::singleShot(CHROMECAST_STOP, socket, SLOT(deleteLater()));
 
         socket->disconnectFromHost();
 
@@ -278,6 +281,8 @@ void WChromecastPrivate::startRelay(int at)
 
     currentTime = 0;
 
+    requestLoad = 0;
+
     media = -1;
 
     timerTime.stop();
@@ -298,6 +303,8 @@ void WChromecastPrivate::clear()
     loaded  = false;
 
     clocking = false;
+
+    requestLoad = 0;
 
     media = -1;
 
@@ -438,7 +445,9 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         if (wire != 2) return;
 
-        int size = readVarint(message, &index);
+        quint64 size = readVarint(message, &index);
+
+        if (size > quint64(message.size() - index)) return;
 
         QByteArray value = message.mid(index, size);
 
@@ -721,9 +730,22 @@ void WChromecastPrivate::onRead()
 
     while (buffer.size() >= 4)
     {
-        int size = qFromBigEndian<quint32>(buffer.constData());
+        quint32 size = qFromBigEndian<quint32>(buffer.constData());
 
-        if (buffer.size() < size + 4) return;
+        if (size > CHROMECAST_MESSAGE)
+        {
+            qWarning("WChromecastPrivate::onRead: Invalid message size.");
+
+            socket->abort();
+
+            timerBeat.stop();
+
+            onError();
+
+            return;
+        }
+
+        if (buffer.size() < int(size) + 4) return;
 
         QByteArray message = buffer.mid(4, size);
 
@@ -780,6 +802,8 @@ void WChromecastPrivate::onError()
 void WChromecastPrivate::onSocketError()
 {
     qWarning("WChromecastPrivate::onSocketError: %s.", socket->errorString().C_STR);
+
+    timerBeat.stop();
 
     onError();
 }
