@@ -395,8 +395,7 @@ The decisions, measurements and fixes behind the design, by area.
 - With the upload, the CPU cost is the software decode of the source.
 
 **Serving**
-- The relay URL is `/<token>/<session>` for the stream and `/<token>/<session>.vtt` for the
-  subtitle, with a random token per relay. A request for another session gets a 404. A relay
+- The token of the URL is random per relay, and a request for another session gets a 404. A relay
   that cannot listen posts an error at each start.
 - The serve thread owns the sockets. The mux thread waits in the AVIO write callback while it is
   2 MB ahead of what was sent, and wakes the client with a queued call when it waits for data.
@@ -411,9 +410,7 @@ The decisions, measurements and fixes behind the design, by area.
   or allow local network access in it.
 
 **Builds**
-- MotionMonkey, MotionBox and Sky-runtime compile the 3 classes, `WFfmpegGraph` and
-  `WFfmpegEncoder`. HelloSky and tevolution compile them with `WFfmpegDownload`, which they did
-  not have. tevo (no QML, no `WBackendSubtitle`) defines `SK_NO_FFMPEGRELAY`, which implies
-  `SK_NO_CHROMECAST`, and compiles `WFfmpegGraph` for the player. `SK_NO_BACKENDSUBTITLE` implies
-  it as well, the cast loads its subtitle with `WBackendSubtitle`.
-- With `SK_VLC`, `Sk.h` also defines `SK_NO_FFMPEGGRAPH` and `SK_NO_FFMPEGENCODER`.
+- MotionMonkey, MotionBox and Sky-runtime compile the relay, the encoder, the graph and the two
+  Chromecast classes. HelloSky and tevolution compile them with `WFfmpegDownload`, which they did
+  not have. tevo (no QML, no `WBackendSubtitle`) defines `SK_NO_FFMPEGRELAY` and compiles
+  `WFfmpegGraph` for the player.
