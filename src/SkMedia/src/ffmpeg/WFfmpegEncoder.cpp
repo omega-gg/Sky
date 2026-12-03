@@ -198,7 +198,7 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
 
     context->sample_aspect_ratio = av_make_q(1, 1);
 
-    // NOTE: The stream tells the colors of its source, the device converts it as the source.
+    // NOTE: The stream tells the colors of its source, the conversions keep them.
     context->colorspace  = static_cast<AVColorSpace> (colorSpace);
     context->color_range = static_cast<AVColorRange> (colorRange);
 
@@ -340,10 +340,22 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
         &&
         frame->width == context->width && frame->height == context->height) return frame;
 
-    scale = sws_getCachedContext(scale, frame->width, frame->height,
-                                 static_cast<AVPixelFormat> (frame->format),
-                                 context->width, context->height, context->pix_fmt,
-                                 SWS_BILINEAR, NULL, NULL, NULL);
+    SwsContext * contextScale = sws_getCachedContext(scale, frame->width, frame->height,
+                                                     static_cast<AVPixelFormat> (frame->format),
+                                                     context->width, context->height,
+                                                     context->pix_fmt, SWS_BILINEAR, NULL, NULL,
+                                                     NULL);
+
+    // NOTE: A full range frame stays in the full range, as the stream tells.
+    if (contextScale && contextScale != scale && frame->color_range == AVCOL_RANGE_JPEG)
+    {
+        const int * coefficients = sws_getCoefficients(SWS_CS_DEFAULT);
+
+        sws_setColorspaceDetails(contextScale, coefficients, 1, coefficients, 1, 0, 1 << 16,
+                                 1 << 16);
+    }
+
+    scale = contextScale;
 
     if (scale == NULL
         ||
@@ -381,7 +393,13 @@ bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parame
     // NOTE: The frames of a device come to memory in NV12.
     d->format = (device) ? AV_PIX_FMT_NV12 : parameters->format;
 
-    d->colorSpace = parameters->color_space;
+    // NOTE: An RGB source becomes YUV, its color space is left to the receiver.
+    if (parameters->color_space == AVCOL_SPC_RGB)
+    {
+         d->colorSpace = AVCOL_SPC_UNSPECIFIED;
+    }
+    else d->colorSpace = parameters->color_space;
+
     d->colorRange = parameters->color_range;
 
     d->frameRate = frameRate;

@@ -26,6 +26,7 @@
 
 // Qt includes
 #include <QCoreApplication>
+#include <QtMath>
 #include <QThread>
 #include <QEventLoop>
 #include <QTcpServer>
@@ -703,8 +704,6 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
             start = -1;
             base  = last + FFMPEGRELAY_FRAME;
 
-            timeAudio = AV_NOPTS_VALUE;
-
             for (int i = 0; i < inputs->count(); i++)
             {
                 av_seek_frame((*inputs)[i].format, -1, 0, AVSEEK_FLAG_BACKWARD);
@@ -726,6 +725,8 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
                 avcodec_flush_buffers(audio.decoder);
             }
+
+            timeAudio = AV_NOPTS_VALUE;
 
             continue;
         }
@@ -782,11 +783,11 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
                             if (other->video != -1) continue;
 
-                            WFfmpegBase base = WFfmpegPlayerPrivate::getBase(
-                                                   other->format->streams[other->audio]);
+                            WFfmpegBase baseAudio = WFfmpegPlayerPrivate::getBase(
+                                                        other->format->streams[other->audio]);
 
                             av_seek_frame(other->format, other->audio,
-                                          WFfmpegPlayerPrivate::getTimestamp(base, timeStart),
+                                          WFfmpegPlayerPrivate::getTimestamp(baseAudio, timeStart),
                                           AVSEEK_FLAG_BACKWARD);
 
                             av_packet_unref(other->packet);
@@ -954,13 +955,13 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
     width  &= ~1;
     height &= ~1;
 
-    // NOTE: Above 30 frames per second one frame in 2 or more goes, so the rate stays even: 60
-    //       gives 30, 50 gives 25.
+    // NOTE: Above 31 frames per second one frame in 2 or more goes, so the rate stays even: 60
+    //       gives 30, 50 gives 25. A guessed 30.02 stays.
     qreal rate = frameRate;
 
     if (rate > 0)
     {
-         rate /= qCeil(rate / FFMPEGRELAY_RATE);
+         rate /= qCeil(rate / (FFMPEGRELAY_RATE + 1));
     }
     else rate = FFMPEGRELAY_RATE;
 

@@ -352,10 +352,13 @@ What was built, and where it differs from the plan above.
   may stay P010 for an encoder that wants NV12.
 - The peak bit rate is capped at the bit rate over a second (`rc_max_rate`, `rc_buffer_size`),
   so a link that takes the bit rate takes the stream. Without it, a busy scene spiked above it.
-- A rate above 30 fps is divided evenly (60 to 30, 50 to 25) and the encoder gets that rate: a
+- A rate above 31 fps is divided evenly (60 to 30, 50 to 25) and the encoder gets that rate: a
   50 fps source went out at 25 while the encoder was told 30. Tested with a 50 fps MPEG-2 file.
+  The margin keeps a guessed rate a little above 30 (a variable rate file) from being halved.
 - The encoder takes the color space and range of the source, so the device converts its frames as
-  the source's.
+  the source's. `sws_scale` turns a full range `yuvj` frame to the video range by default, so the
+  memory path keeps its range as the stream tells. An RGB source becomes YUV with no color space,
+  as before. The GPU path keeps both through `scale_d3d11`.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
   frames, and the next stream starts from it.
@@ -369,7 +372,8 @@ What was built, and where it differs from the plan above.
 - An input that ends before its first keyframe posts an error, the device would wait for good.
 - `getFrame` converts with BT.709 and the video range, as the local frame.
 - At the end of a file the decoders are drained before the encoders, a threaded or hardware
-  decoder holds its last frames. A hub drains them at each loop.
+  decoder holds its last frames. A hub drains them at each loop, before the audio time is reset:
+  those frames belong to the previous pass.
 - A separate audio source without an audio stream is closed, so the video plays alone. A cover
   (an MP3 or M4A picture) is not a video, as in the download.
 - A GPU that cannot decode a codec its decoder takes (AV1 on a GTX 10xx) fails the first packet:
