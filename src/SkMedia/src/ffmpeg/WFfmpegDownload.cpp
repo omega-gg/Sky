@@ -244,29 +244,16 @@ bool WFfmpegDownloadPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, con
 
     if (format == NULL) return false;
 
-    WFfmpegDownloadInput input;
-
-    input.format = format;
-
-    input.packet = av_packet_alloc();
-
-    input.video = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
-    input.audio = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
+    int video = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
+    int audio = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
 
     // NOTE: A cover is a video stream to FFmpeg.
-    if (input.video != -1
-        &&
-        (format->streams[input.video]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+    if (video != -1 && (format->streams[video]->disposition & AV_DISPOSITION_ATTACHED_PIC))
     {
-        input.video = -1;
+        video = -1;
     }
 
-    input.outputVideo = NULL;
-    input.outputAudio = NULL;
-
-    input.ready = false;
-
-    inputs->append(input);
+    appendInput(inputs, format, video, audio);
 
     return true;
 }
@@ -516,6 +503,27 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 
         av_packet_unref(packet);
     }
+}
+
+/* static */ void WFfmpegDownloadPrivate::appendInput(QList<WFfmpegDownloadInput> * inputs,
+                                                     AVFormatContext * format, int video,
+                                                                               int audio)
+{
+    WFfmpegDownloadInput input;
+
+    input.format = format;
+
+    input.packet = av_packet_alloc();
+
+    input.video = video;
+    input.audio = audio;
+
+    input.outputVideo = NULL;
+    input.outputAudio = NULL;
+
+    input.ready = false;
+
+    inputs->append(input);
 }
 
 // NOTE: The end of an input is not an error.

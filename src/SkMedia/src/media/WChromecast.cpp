@@ -34,7 +34,6 @@
 
 // Sk includes
 #include <WControllerFile>
-#include <WFfmpegPlayer>
 #include <WFfmpegRelay>
 #include <WBackendSubtitle>
 
@@ -309,7 +308,8 @@ void WChromecastPrivate::clear()
 
 void WChromecastPrivate::send(const QString & destination, const char * name, QJsonObject object)
 {
-    if (name == CHROMECAST_RECEIVER || name == CHROMECAST_MEDIA)
+    // NOTE: The receiver and media messages carry a request id.
+    if (qstrcmp(name, CHROMECAST_RECEIVER) == 0 || qstrcmp(name, CHROMECAST_MEDIA) == 0)
     {
         request++;
 
@@ -683,11 +683,9 @@ QByteArray WChromecastPrivate::getSubtitle() const
 
 //-------------------------------------------------------------------------------------------------
 
-void WChromecastPrivate::post(int type, const QVariant & value)
+void WChromecastPrivate::post(WFfmpegPlayer::EventType type, const QVariant & value)
 {
-    WFfmpegPlayer::EventType eventType = static_cast<WFfmpegPlayer::EventType> (type);
-
-    QCoreApplication::postEvent(q_func(), new WFfmpegPlayerEvent(eventType, session, value));
+    QCoreApplication::postEvent(q_func(), new WFfmpegPlayerEvent(type, session, value));
 }
 
 //-------------------------------------------------------------------------------------------------

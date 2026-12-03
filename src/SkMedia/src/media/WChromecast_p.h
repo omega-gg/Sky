@@ -38,6 +38,9 @@
 #include <QElapsedTimer>
 #include <QJsonObject>
 
+// Sk includes
+#include <WFfmpegPlayer>
+
 // Private includes
 #include <private/Sk_p>
 
@@ -87,7 +90,7 @@ public: // Functions
 
     QByteArray getSubtitle() const;
 
-    void post(int type, const QVariant & value = QVariant());
+    void post(WFfmpegPlayer::EventType type, const QVariant & value = QVariant());
 
 public: // Slots
     void onEncrypted();

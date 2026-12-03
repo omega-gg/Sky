@@ -234,11 +234,12 @@ Commits are local on a Sky dev branch, with no Claude trailer.
 What was built, and where it differs from the plan above.
 
 **Reuse**
-- `WFfmpegPlayerPrivate` statics: `getTracks` (the track loop of `applyReady`), `getPlatform`
-  (`FFMPEGPLAYER_DEVICE`) and `getHardware`.
-- `WFfmpegDownloadPrivate::openFormat`: the open step of `openInput`, shared with the relay. The
-  relay also takes `WFfmpegDownloadInput`, `readInput`, `getPacketTime`, `closeInputs` and the
-  earliest-packet interleave loop.
+- `WFfmpegPlayerPrivate` statics: `getTracks` (the track loop of `applyReady`),
+  `getDecoderHardware` (the video decoder of the platform) and `createDevice` (its
+  `FFMPEGPLAYER_DEVICE` device, when it decodes that codec).
+- `WFfmpegDownloadPrivate::openFormat`: the open step of `openInput`, shared with the relay, as
+  `appendInput` (the input of a video and an audio stream). The relay also takes `readInputs`,
+  `getInput` (the earliest packet), `getPacketTime` and `closeInputs`.
 - `WBackendSubtitle` parses the subtitle (SRT, the XML formats, any file `WLibraryItem` loads), so
   the plan's FFmpeg subtitle demuxers are not needed. `WChromecastPrivate` reads its cues as a
   friend, and the VTT is written again at each stream start, shifted by `-start`.
@@ -267,11 +268,14 @@ What was built, and where it differs from the plan above.
 - The mDNS client sends from a port of its own (legacy unicast, RFC 6762 6.7): the devices answer
   that port directly. Nothing binds 5353 and nothing joins the group, so there is no port conflict,
   no Android MulticastLock and no `CHANGE_WIFI_MULTICAST_STATE` permission.
-- A query goes out on each running multicast interface, as the default one may be a virtual
-  adapter. Windows lets the unicast answer to a multicast query through its firewall for 3 s.
+- A query goes out on each running multicast interface, listed once at start, as the default one
+  may be a virtual adapter. Windows lets the unicast answer to a multicast query through its
+  firewall for 3 s.
 - A device that answers without SRV, TXT or A records gets asked for them on the next round. It
   goes after 3 rounds of 3 s without an answer to the PTR query. A goodbye (TTL 0) is multicast,
   so it never reaches our port.
+- A device answers the first question of a query alone (Room TV, with or without name
+  compression), so SRV and TXT go as two queries.
 - Apple: `DNSServiceBrowse`, `DNSServiceResolve`, then `DNSServiceGetAddrInfo`, each on a
   `QSocketNotifier`. Not compiled yet, it needs a macOS or iOS build.
 
@@ -300,9 +304,9 @@ What was built, and where it differs from the plan above.
   as the local player shows it through the BT.709 shader.
 
 **Transcode (deviation)**
-- The decoder takes the platform device, `getHardware` tells whether it decodes that codec,
-  otherwise it decodes in software with as many threads as cores. Android uses the
-  `*_mediacodec` decoders, as the player.
+- The decoder takes the platform device when `createDevice` gives one for that codec, otherwise
+  it decodes in software with as many threads as cores. Android uses the `*_mediacodec` decoders,
+  as the player.
 - `WFfmpegEncoder` (H264) holds the encoder and its input path, `WFfmpegGraph` a video filter
   graph, shared with the player's `applyDepth`. The relay only decodes and muxes.
 - **Zero copy:** when the encoder takes the frames of the decoder's device, it gets a frames
@@ -328,9 +332,11 @@ What was built, and where it differs from the plan above.
 - A decoded frame sent as is gets `pict_type` NONE: nvenc makes a keyframe of each I frame it gets.
 - The encoder index that opened last is kept in a static, one for memory frames and one for device
   frames, and the next stream starts from it.
-- The resized frame and the audio frames are allocated once per stream, `av_frame_make_writable`
-  copies one only while the encoder still holds it. A new 1080p frame per frame went from 0.75 to
-  0.45 cores on the memory path.
+- The memory and resized frames keep their buffer while their size and format stay and the
+  encoder holds no reference (`av_frame_is_writable`), otherwise they get a new one:
+  `av_frame_make_writable` copies the old data to write over it, which took the Intel memory path
+  from 0.32 to 4 cores. A new buffer per frame costs 0.37 cores. The audio frames are allocated
+  once per stream.
 - The audio keeps an `AVAudioFifo` between the resampler and the encoder's fixed frames: the
   resampler gives what it buffered only with new input, a call without input flushes its filter.
 - **FFmpeg 9:** a filter that creates device frames (`hwupload`) needs `hw_device_ctx` before its

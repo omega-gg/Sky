@@ -105,6 +105,9 @@ public: // Static functions
 
     static QByteArray getUrl(const QString & url);
 
+    static void appendInput(QList<WFfmpegDownloadInput> * inputs, AVFormatContext * format,
+                            int video, int audio);
+
     static void closeInputs(QList<WFfmpegDownloadInput> * inputs);
 
     static int readInput (WFfmpegDownloadInput        * input);

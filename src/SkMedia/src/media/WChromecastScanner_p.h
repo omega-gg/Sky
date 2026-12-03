@@ -45,6 +45,9 @@
 #if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
 // Bonjour includes
 #include <dns_sd.h>
+#else
+// Qt includes
+#include <QNetworkInterface>
 #endif
 
 // Forward declarations
@@ -119,6 +122,8 @@ public: // Variables
     DNSServiceRef browse;
 #else
     QUdpSocket * socket;
+
+    QList<QNetworkInterface> interfaces;
 
     QHash<QString, QHostAddress> addresses;
 

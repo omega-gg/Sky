@@ -99,7 +99,7 @@ static const int FFMPEGPLAYER_AUDIO_DRIFT  =  20;
 // NOTE: Without video, the time goes out every 100 milliseconds of audio.
 static const int FFMPEGPLAYER_AUDIO_TIME = 100;
 
-// NOTE: Android decodes on the hardware through the MediaCodec decoders (see openVideo).
+// NOTE: Android decodes on the GPU with the MediaCodec decoders (see getDecoderHardware).
 #ifdef Q_OS_WIN
 static const AVHWDeviceType FFMPEGPLAYER_DEVICE = AV_HWDEVICE_TYPE_D3D11VA;
 #elif defined(Q_OS_MACOS) || defined(Q_OS_IOS)
@@ -217,6 +217,23 @@ static AVHWDeviceType getDevice()
 #endif
 
     return AV_HWDEVICE_TYPE_NONE;
+}
+
+// NOTE: The hardware format of a decoder on a device type, none without such a device.
+static AVPixelFormat getHardware(const AVCodec * decoder, AVHWDeviceType type)
+{
+    for (int i = 0; decoder; i++)
+    {
+        const AVCodecHWConfig * config = avcodec_get_hw_config(decoder, i);
+
+        if (config == NULL) break;
+
+        if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
+            &&
+            config->device_type == type) return config->pix_fmt;
+    }
+
+    return AV_PIX_FMT_NONE;
 }
 
 #endif
@@ -1956,12 +1973,9 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
     const AVCodec * decoder = avcodec_find_decoder(id);
 
 #ifdef Q_OS_ANDROID
-    // NOTE: MediaCodec has decoders of its own, as h264_mediacodec, its frames come to memory.
     if (hardware)
     {
-        QByteArray name = QByteArray(avcodec_get_name(id)) + "_mediacodec";
-
-        const AVCodec * decoderHardware = avcodec_find_decoder_by_name(name.constData());
+        const AVCodec * decoderHardware = getDecoderHardware(id);
 
         if (decoderHardware)
         {
@@ -1973,14 +1987,7 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 #else
     if (hardware && FFMPEGPLAYER_DEVICE != AV_HWDEVICE_TYPE_NONE)
     {
-        // NOTE: FFmpeg's own AV1 decoder decodes on the GPU, dav1d is software only.
-        const AVCodec * decoderHardware;
-
-        if (id == AV_CODEC_ID_AV1)
-        {
-             decoderHardware = avcodec_find_decoder_by_name("av1");
-        }
-        else decoderHardware = decoder;
+        const AVCodec * decoderHardware = getDecoderHardware(id);
 
         // NOTE: The renderer's device first, then the platform's.
         AVHWDeviceType types[2] = { getDevice(), FFMPEGPLAYER_DEVICE };
@@ -1989,7 +1996,7 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
         {
             AVHWDeviceType type = types[i];
 
-            AVPixelFormat format = (AVPixelFormat) getHardware(decoderHardware, type);
+            AVPixelFormat format = getHardware(decoderHardware, type);
 
             if (format == AV_PIX_FMT_NONE) continue;
 
@@ -2743,29 +2750,37 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
     }
 }
 
-#ifndef Q_OS_ANDROID
-
-// NOTE: The decoding device of the platform.
-/* static */ int WFfmpegPlayerPrivate::getPlatform()
+// NOTE: The decoder of a codec on the GPU. MediaCodec has decoders of its own, as
+//       h264_mediacodec, their frames come to memory. Elsewhere FFmpeg's own AV1 decoder decodes
+//       on the GPU, dav1d is software only.
+/* static */ const AVCodec * WFfmpegPlayerPrivate::getDecoderHardware(int id)
 {
-    return FFMPEGPLAYER_DEVICE;
+    AVCodecID codec = static_cast<AVCodecID> (id);
+
+#ifdef Q_OS_ANDROID
+    QByteArray name = QByteArray(avcodec_get_name(codec)) + "_mediacodec";
+
+    return avcodec_find_decoder_by_name(name.constData());
+#else
+    if (codec == AV_CODEC_ID_AV1) return avcodec_find_decoder_by_name("av1");
+
+    return avcodec_find_decoder(codec);
+#endif
 }
 
-// NOTE: The hardware format of a decoder on a device type, none without such a device.
-/* static */ int WFfmpegPlayerPrivate::getHardware(const AVCodec * decoder, int type)
+#ifndef Q_OS_ANDROID
+
+// NOTE: The device of the platform, when the decoder decodes on it.
+/* static */ AVBufferRef * WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder)
 {
-    for (int i = 0; decoder; i++)
+    AVBufferRef * device = NULL;
+
+    if (getHardware(decoder, FFMPEGPLAYER_DEVICE) != AV_PIX_FMT_NONE)
     {
-        const AVCodecHWConfig * config = avcodec_get_hw_config(decoder, i);
-
-        if (config == NULL) break;
-
-        if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
-            &&
-            config->device_type == type) return config->pix_fmt;
+        av_hwdevice_ctx_create(&device, FFMPEGPLAYER_DEVICE, NULL, NULL, 0);
     }
 
-    return AV_PIX_FMT_NONE;
+    return device;
 }
 
 #endif

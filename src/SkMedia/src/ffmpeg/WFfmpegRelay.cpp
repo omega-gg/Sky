@@ -37,7 +37,6 @@
 
 // Sk includes
 #include <WControllerFile>
-#include <WFfmpegPlayer>
 #include <WFfmpegDownload>
 
 // FFmpeg includes
@@ -476,44 +475,33 @@ bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const 
 
     if (format == NULL) return false;
 
-    WFfmpegDownloadInput input;
-
-    input.format = format;
-
-    input.packet = av_packet_alloc();
-
-    input.video = -1;
-    input.audio = -1;
+    int indexVideo = -1;
+    int indexAudio = -1;
 
     if (video)
     {
-        input.video = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_VIDEO,
-                                                               current.idVideo, -1,
-                                                               current.quality));
+        indexVideo = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_VIDEO,
+                                                              current.idVideo, -1,
+                                                              current.quality));
     }
 
     if (audio)
     {
-        input.audio = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_AUDIO,
-                                                               current.idAudio, input.video, 0));
+        indexAudio = qMax(-1, WFfmpegPlayerPrivate::getStream(format, AVMEDIA_TYPE_AUDIO,
+                                                              current.idAudio, indexVideo, 0));
     }
 
     for (unsigned int i = 0; i < format->nb_streams; i++)
     {
-        if ((int) i != input.video && (int) i != input.audio)
+        if ((int) i != indexVideo && (int) i != indexAudio)
         {
             format->streams[i]->discard = AVDISCARD_ALL;
         }
     }
 
-    input.outputVideo = NULL;
-    input.outputAudio = NULL;
+    WFfmpegDownloadPrivate::appendInput(inputs, format, indexVideo, indexAudio);
 
-    input.ready = false;
-
-    inputs->append(input);
-
-    return (input.video != -1 || input.audio != -1);
+    return (indexVideo != -1 || indexAudio != -1);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -807,37 +795,20 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 
     const AVCodec * decoder = avcodec_find_decoder(id);
 
-#ifdef Q_OS_ANDROID
-    // NOTE: MediaCodec has video decoders of its own, their frames come to memory.
-    if (parameters->codec_type == AVMEDIA_TYPE_VIDEO)
-    {
-        QByteArray name = QByteArray(avcodec_get_name(id)) + "_mediacodec";
-
-        const AVCodec * decoderHardware = avcodec_find_decoder_by_name(name.constData());
-
-        if (decoderHardware) decoder = decoderHardware;
-    }
-#else
-    // NOTE: FFmpeg's own AV1 decoder decodes on the GPU, dav1d is software only.
-    const AVCodec * decoderHardware;
-
-    if (id == AV_CODEC_ID_AV1)
-    {
-         decoderHardware = avcodec_find_decoder_by_name("av1");
-    }
-    else decoderHardware = decoder;
-
-    int type = WFfmpegPlayerPrivate::getPlatform();
-
     AVBufferRef * device = NULL;
 
-    if (WFfmpegPlayerPrivate::getHardware(decoderHardware, type) != AV_PIX_FMT_NONE
-        &&
-        av_hwdevice_ctx_create(&device, static_cast<AVHWDeviceType> (type), NULL, NULL, 0) >= 0)
+    if (parameters->codec_type == AVMEDIA_TYPE_VIDEO)
     {
-        decoder = decoderHardware;
-    }
+        const AVCodec * decoderHardware = WFfmpegPlayerPrivate::getDecoderHardware(id);
+
+#ifdef Q_OS_ANDROID
+        if (decoderHardware) decoder = decoderHardware;
+#else
+        device = WFfmpegPlayerPrivate::createDevice(decoderHardware);
+
+        if (device) decoder = decoderHardware;
 #endif
+    }
 
     if (decoder == NULL) return NULL;
 
@@ -847,15 +818,12 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 
     context->pkt_timebase = av_make_q(base.num, base.den);
 
-#ifndef Q_OS_ANDROID
     // NOTE: FFmpeg picks the hardware format of the device.
     if (device)
     {
-        context->hw_device_ctx = device;
+         context->hw_device_ctx = device;
     }
-    else
-#endif
-    context->thread_count = threads;
+    else context->thread_count = threads;
 
     if (avcodec_open2(context, decoder, NULL) >= 0) return context;
 
@@ -1456,11 +1424,10 @@ void WFfmpegRelayPrivate::wakeClient()
 
 //-------------------------------------------------------------------------------------------------
 
-void WFfmpegRelayPrivate::post(int session, int type, const QVariant & value)
+void WFfmpegRelayPrivate::post(int session, WFfmpegPlayer::EventType type,
+                               const QVariant & value)
 {
-    WFfmpegPlayer::EventType eventType = static_cast<WFfmpegPlayer::EventType> (type);
-
-    QCoreApplication::postEvent(q_func(), new WFfmpegPlayerEvent(eventType, session, value));
+    QCoreApplication::postEvent(q_func(), new WFfmpegPlayerEvent(type, session, value));
 }
 
 //-------------------------------------------------------------------------------------------------

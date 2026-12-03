@@ -31,7 +31,6 @@
 #else
 #include <QUdpSocket>
 #include <QNetworkDatagram>
-#include <QNetworkInterface>
 #endif
 
 //-------------------------------------------------------------------------------------------------
@@ -271,6 +270,18 @@ void WChromecastScannerPrivate::init()
 
     socket->bind(QHostAddress::AnyIPv4, 0);
 
+    // NOTE: We ask on each network, the default one may be a virtual adapter.
+    foreach (const QNetworkInterface & interface, QNetworkInterface::allInterfaces())
+    {
+        QNetworkInterface::InterfaceFlags flags = interface.flags();
+
+        if ((flags & QNetworkInterface::IsRunning)
+            &&
+            (flags & QNetworkInterface::CanMulticast)
+            &&
+            (flags & QNetworkInterface::IsLoopBack) == 0) interfaces.append(interface);
+    }
+
     QObject::connect(socket, SIGNAL(readyRead()), q, SLOT(onRead()));
 
     QObject::connect(&timer, SIGNAL(timeout()), q, SLOT(onTimer()));
@@ -412,17 +423,8 @@ void WChromecastScannerPrivate::sendQuery(const QString & name, int type)
 
     QHostAddress address(CHROMECASTSCANNER_ADDRESS);
 
-    // NOTE: We ask on each network, the default one may be a virtual adapter.
-    foreach (const QNetworkInterface & interface, QNetworkInterface::allInterfaces())
+    foreach (const QNetworkInterface & interface, interfaces)
     {
-        QNetworkInterface::InterfaceFlags flags = interface.flags();
-
-        if ((flags & QNetworkInterface::IsRunning) == 0
-            ||
-            (flags & QNetworkInterface::CanMulticast) == 0
-            ||
-            (flags & QNetworkInterface::IsLoopBack)) continue;
-
         socket->setMulticastInterface(interface);
 
         socket->writeDatagram(data, address, CHROMECASTSCANNER_PORT);
@@ -550,7 +552,7 @@ void WChromecastScannerPrivate::onRead()
     {
         if (service->added || service->device.name.isEmpty()) continue;
 
-        QHostAddress address = addresses.value(service->host.toLower());
+        QHostAddress address = addresses.take(service->host.toLower());
 
         if (address.isNull()) continue;
 
@@ -581,6 +583,7 @@ void WChromecastScannerPrivate::onTimer()
 
         WChromecastDevice & device = service->device;
 
+        // NOTE: A device answers the first question of a query alone.
         if (device.port == 0 || device.name.isEmpty())
         {
             QString name = device.id + '.' + CHROMECASTSCANNER_DOMAIN;

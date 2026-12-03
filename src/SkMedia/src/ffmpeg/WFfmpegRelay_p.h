@@ -38,6 +38,7 @@
 #include <QWaitCondition>
 
 // Sk includes
+#include <WFfmpegPlayer>
 #include <WFfmpegEncoder>
 
 // Private includes
@@ -160,7 +161,7 @@ public: // Functions
 
     void wakeClient();
 
-    void post(int session, int type, const QVariant & value = QVariant());
+    void post(int session, WFfmpegPlayer::EventType type, const QVariant & value = QVariant());
 
 public: // Static functions
     static AVCodecContext * openDecoder(const AVCodecParameters * parameters,

@@ -89,6 +89,24 @@ static QString getScale(AVHWDeviceType type, AVPixelFormat * format)
     return QString();
 }
 
+// NOTE: A frame keeps its buffer, unless its size or format changes or the encoder still holds it:
+//       a new buffer costs less than copying the old one to write over it.
+static bool getBuffer(AVFrame * frame, int format, int width, int height)
+{
+    if (frame->format == format && frame->width == width && frame->height == height
+        &&
+        av_frame_is_writable(frame)) return true;
+
+    av_frame_unref(frame);
+
+    frame->format = format;
+
+    frame->width  = width;
+    frame->height = height;
+
+    return (av_frame_get_buffer(frame, 0) >= 0);
+}
+
 // NOTE: The format of the frames when the encoder takes it, so they skip the scaler, otherwise its
 //       first memory format.
 static AVPixelFormat getFormat(const AVCodec * encoder, AVPixelFormat format)
@@ -302,9 +320,12 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
 {
     if (frame->hw_frames_ctx)
     {
-        av_frame_unref(frameSoftware);
+        AVHWFramesContext * frames = reinterpret_cast<AVHWFramesContext *>
+                                     (frame->hw_frames_ctx->data);
 
-        if (av_hwframe_transfer_data(frameSoftware, frame, 0) < 0) return NULL;
+        if (getBuffer(frameSoftware, frames->sw_format, frame->width, frame->height) == false
+            ||
+            av_hwframe_transfer_data(frameSoftware, frame, 0) < 0) return NULL;
 
         frame = frameSoftware;
     }
@@ -318,23 +339,12 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
                                  context->width, context->height, context->pix_fmt,
                                  SWS_BILINEAR, NULL, NULL, NULL);
 
-    if (scale == NULL) return NULL;
-
-    // NOTE: The frame keeps its buffer, unless the encoder still holds it.
-    if (frameScaled->buf[0] == NULL || frameScaled->format != context->pix_fmt
+    if (scale == NULL
         ||
-        frameScaled->width != context->width || frameScaled->height != context->height)
+        getBuffer(frameScaled, context->pix_fmt, context->width, context->height) == false)
     {
-        av_frame_unref(frameScaled);
-
-        frameScaled->format = context->pix_fmt;
-
-        frameScaled->width  = context->width;
-        frameScaled->height = context->height;
-
-        if (av_frame_get_buffer(frameScaled, 0) < 0) return NULL;
+        return NULL;
     }
-    else if (av_frame_make_writable(frameScaled) < 0) return NULL;
 
     sws_scale(scale, frame->data, frame->linesize, 0, frame->height, frameScaled->data,
               frameScaled->linesize);

@@ -227,10 +227,10 @@ public: // Static functions
     static void getTracks(QList<WBackendTrack> * tracks, AVFormatContext * format, bool video,
                                                                                   bool audio);
 
-#ifndef Q_OS_ANDROID
-    static int getPlatform();
+    static const AVCodec * getDecoderHardware(int id);
 
-    static int getHardware(const AVCodec * decoder, int type);
+#ifndef Q_OS_ANDROID
+    static AVBufferRef * createDevice(const AVCodec * decoder);
 #endif
 
 #ifdef Q_OS_LINUX
