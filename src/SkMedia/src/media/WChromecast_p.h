@@ -72,6 +72,7 @@ public: // Functions
     void clearMedia();
 
     void clearConnection();
+    void clearApplication();
 
     void send(const QString & destination, const char * name, QJsonObject object);
 

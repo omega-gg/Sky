@@ -39,9 +39,9 @@ struct AVFrame;
 // WFfmpegEncoder
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: An H264 encoder for the frames of a video, the first one that opens, hardware ones first.
-//       The frames of a device go to a hardware encoder as they are, resized on the GPU. Otherwise
-//       they come to memory.
+// NOTE: An H264 encoder for the frames of a video, from the last one that opened. The frames of
+//       a device go to a hardware encoder as they are, resized on the GPU, and a memory frame is
+//       uploaded to it. Otherwise they come to memory.
 class SK_MEDIA_EXPORT WFfmpegEncoder : public WPrivatable
 {
 public:

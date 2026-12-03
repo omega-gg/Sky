@@ -927,15 +927,15 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 
     if (video.decoder == NULL) return false;
 
-    AVCodecParameters * parameters = source->codecpar;
+    AVCodecParameters * sourceParameters = source->codecpar;
 
-    AVBufferRef * device = video.decoder->hw_device_ctx;
+    AVBufferRef * deviceDecoder = video.decoder->hw_device_ctx;
 
     // NOTE: The size fits the maximum width and height with square pixels, in even numbers.
-    int width  = parameters->width;
-    int height = parameters->height;
+    int width  = sourceParameters->width;
+    int height = sourceParameters->height;
 
-    AVRational ratio = parameters->sample_aspect_ratio;
+    AVRational ratio = sourceParameters->sample_aspect_ratio;
 
     if (ratio.num > 0 && ratio.den > 0) width = av_rescale(width, ratio.num, ratio.den);
 
@@ -962,7 +962,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 
     if (rate > 0)
     {
-         rate /= qCeil(rate / (FFMPEGRELAY_RATE + 1));
+        rate /= qCeil(rate / (FFMPEGRELAY_RATE + 1));
     }
     else rate = FFMPEGRELAY_RATE;
 
@@ -972,7 +972,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
     else if (height > 480) bitRate = 4000000;
     else                   bitRate = 2000000;
 
-    if (encoder.open(device, parameters, width, height, rate, bitRate,
+    if (encoder.open(deviceDecoder, sourceParameters, width, height, rate, bitRate,
                      (output->oformat->flags & AVFMT_GLOBALHEADER)) == false) return false;
 
     video.encoder = encoder.context();
@@ -1351,6 +1351,14 @@ AVFrame * WFfmpegRelayPrivate::getPeek(int time)
     int result = avcodec_send_packet(decoderPeek, packet);
 
     av_packet_free(&packet);
+
+    // NOTE: A device that fails goes, as the stream's, the next call opens a new one.
+    if (result < 0 && decoderPeek->hw_device_ctx)
+    {
+        av_buffer_unref(&devicePeek);
+
+        decoderId = -1;
+    }
 
     // NOTE: The decoder gives its frame once drained.
     if (result >= 0) avcodec_send_packet(decoderPeek, NULL);

@@ -270,7 +270,7 @@ void WChromecastPrivate::startRelay(int at)
     this->at = at;
 
     // NOTE: The time stays the one we asked until the relay gives its keyframe, so a restart
-    //       before that (a subtitle that loads) does not go back to the previous start.
+    //       before that (a seek) does not go back to the previous start.
     start = at;
 
     started = true;
@@ -315,8 +315,7 @@ void WChromecastPrivate::clearMedia()
     timerTime.stop();
 }
 
-// NOTE: The connection is gone, the next stream opens it again. As a takeover, it's an error
-//       only when a stream started.
+// NOTE: The connection is gone, the next stream opens it again.
 void WChromecastPrivate::clearConnection()
 {
     timerBeat.stop();
@@ -325,6 +324,13 @@ void WChromecastPrivate::clearConnection()
 
     buffer.clear();
 
+    clearApplication();
+}
+
+// NOTE: Our receiver is gone, the next stream launches it again. It's an error only when a stream
+//       started.
+void WChromecastPrivate::clearApplication()
+{
     application = QString();
     transport   = QString();
 
@@ -522,7 +528,7 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
     {
         if (type == "LAUNCH_ERROR")
         {
-            post(WFfmpegPlayer::EventError);
+            if (started) post(WFfmpegPlayer::EventError);
 
             return;
         }
@@ -548,15 +554,10 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         if (transport == id) return;
 
-        // NOTE: Another sender took the device over, the next stream launches ours again.
+        // NOTE: Another sender took the device over.
         if (id.isEmpty())
         {
-            application = QString();
-            transport   = QString();
-
-            media = -1;
-
-            if (started) post(WFfmpegPlayer::EventError);
+            clearApplication();
 
             return;
         }
@@ -851,10 +852,11 @@ void WChromecastPrivate::onSocketError()
     clearConnection();
 }
 
-// NOTE: The tracks are fixed at LOAD, the stream restarts when they change.
+// NOTE: The tracks are fixed at LOAD, the stream restarts when they change. Before the relay is
+//       ready, it takes the subtitle with its start.
 void WChromecastPrivate::onSubtitle()
 {
-    if (started && (subtitled || hasSubtitle())) startRelay(getTime());
+    if (ready && (subtitled || hasSubtitle())) startRelay(getTime());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -894,14 +896,7 @@ void WChromecastPrivate::onBeat()
 
     send(CHROMECAST_TARGET, CHROMECAST_HEARTBEAT, ping);
 
-    if (media == -1) return;
-
-    QJsonObject status;
-
-    status.insert("type",           "GET_STATUS");
-    status.insert("mediaSessionId", media);
-
-    send(transport, CHROMECAST_MEDIA, status);
+    if (media != -1) sendMedia("GET_STATUS");
 }
 
 //=================================================================================================

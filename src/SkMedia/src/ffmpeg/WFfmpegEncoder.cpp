@@ -170,8 +170,8 @@ void WFfmpegEncoderPrivate::init()
     colorSpace = AVCOL_SPC_UNSPECIFIED;
     colorRange = AVCOL_RANGE_UNSPECIFIED;
     frameRate  = 0;
-    bitRate   = 0;
-    header    = false;
+    bitRate    = 0;
+    header     = false;
 
     graphFormat = AV_PIX_FMT_NONE;
     graphWidth  = 0;
@@ -349,13 +349,16 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
                                                      context->pix_fmt, SWS_BILINEAR, NULL, NULL,
                                                      NULL);
 
-    // NOTE: A full range frame stays in the full range, as the stream tells.
-    if (contextScale && contextScale != scale && frame->color_range == AVCOL_RANGE_JPEG)
+    // NOTE: The frame stays in its range, as the stream tells. A new context keeps the range of
+    //       the previous one.
+    int range = (frame->color_range == AVCOL_RANGE_JPEG);
+
+    if (contextScale && contextScale->src_range != range)
     {
         const int * coefficients = sws_getCoefficients(SWS_CS_DEFAULT);
 
-        sws_setColorspaceDetails(contextScale, coefficients, 1, coefficients, 1, 0, 1 << 16,
-                                 1 << 16);
+        sws_setColorspaceDetails(contextScale, coefficients, range, coefficients, range, 0,
+                                 1 << 16, 1 << 16);
     }
 
     scale = contextScale;
