@@ -154,9 +154,9 @@ every 3 s (`CAST peek`).
   session as another sender would, and `launch 233637DE` takes the device over with YouTube.
 - `media.py [folder]`: the test media, in `chromecast/media` by default, with PyAV, numpy, qrcode
   and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second
-  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 with ADTS AAC in MPEG-TS, an MP3 with a
-  cover, AAC from 5.1 to stereo at 20 s, an HLS master of two variants (serve its folder with
-  `python -m http.server`) and two SRT files.
+  (`getFrame`), HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 with ADTS AAC in MPEG-TS,
+  an MP3 with a cover, AAC from 5.1 to stereo at 20 s, an HLS master of two variants (serve its
+  folder with `python -m http.server`) and two SRT files.
 - `measure.ps1 -Video <file> [-Log <file>] [-Options ...] [-From 15] [-To 45]`: runs the test
   and gives the CPU and memory of `sky.exe` between two times, its log in `chromecast/log`.
 
