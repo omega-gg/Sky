@@ -514,9 +514,11 @@ void WControllerApplication::applyUrlHandler(const QString & scheme, bool enable
 
 #endif
 
+// NOTE Qt6: aboutToQuit is emitted in quit, our controllers and the QML engine go with it: the
+//           caller (often a QML function) has to return first.
 /* Q_INVOKABLE */ void WControllerApplication::quit()
 {
-    qApp->quit();
+    QMetaObject::invokeMethod(qApp, "quit", Qt::QueuedConnection);
 }
 
 //-------------------------------------------------------------------------------------------------

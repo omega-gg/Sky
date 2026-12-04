@@ -191,10 +191,6 @@ opened meanwhile misses its backend (`youtube.vbml`): run it again.
   its emits, it restores `currentOutput` to the index it just lost. Reserving the manager's slot
   stops the crash, but the cast stalls. It predates the Chromecast work. The test stops its scan
   once the output is added.
-- Quitting the runtime after a load that failed in the playlist loader (a missing `.m3u8`, a 403)
-  crashes in the QML engine, after `WControllerApplication` deleted its controllers: a posted event
-  outlives them. It happens locally too and predates the Chromecast work. Flushing the deferred
-  deletes before the controllers go does not fix it.
 
 ## Notes
 The decisions, measurements and fixes behind the design, by area.
