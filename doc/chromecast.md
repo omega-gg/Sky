@@ -147,6 +147,10 @@ stateLoad, duration, the time every second, ended and error. While the device pl
 | `subtitle=<file>` | Sets the subtitle at 15 s. |
 | `quality=360` | Sets the quality at 15 s, for a variant list. |
 | `pause=<ms>` | Pauses right after play, then plays after that time. |
+| `quit=<ms>` | Quits after that time, the cast stops with it. |
+
+A dev runtime (`SK_BACKEND_LOCAL`) copies its backends again once the index loads, a VBML source
+opened meanwhile misses its backend (`youtube.vbml`): run it again.
 
 **`chromecast/`**
 - `cast.py <address> status|media|stop|launch <appId>`: a second sender. `media` gives the
@@ -156,19 +160,20 @@ stateLoad, duration, the time every second, ended and error. While the device pl
   and Pillow. H264 High and MPEG-2 1080p25 (copy and transcode), a QR code per second (`getFrame`),
   HEVC 10-bit, 50 fps MPEG-2, SVT-AV1, FFV1 4:4:4, H264 1440p60 (the fallback), H264 High 4:4:4
   (the upload path), H264 with ADTS AAC in MPEG-TS, an MP3 with a cover, AAC from 5.1 to stereo at
-  20 s, an HLS master of two variants (serve its folder with `python -m http.server`) and two SRT
-  files.
+  20 s, an HLS master of two variants (serve its folder with `python -m http.server`), two SRT
+  files, a PNG and a VBML hub looping the HEVC file.
 - `measure.ps1 -Video <file> [-Log <file>] [-Options ...] [-From 15] [-To 45]`: runs the test
   and gives the CPU and memory of `sky.exe` between two times, its log in `chromecast/log`.
 
 **Status**
 - Tested on Room TV (model "Chromecast", no HEVC), Windows with nvenc: copy, transcode and its
   fallback, the zero copy and upload paths, the memory path of a 4:4:4 source, YouTube (4K60 AV1,
-  separate video and audio), a local HLS master and its quality, subtitles in sync after seeks, a
-  switch both ways mid-play, the scan stopping while casting, a takeover, a STOP from another
-  sender, a cover, an audio layout change, 50 fps, and the frames while casting.
-- Not tested yet: torrent, VBML hubs and images, live streams, a lost connection (the TV off),
-  the memory path of a full range or RGB source, Android, iOS, macOS and Linux.
+  separate video and audio, and live), a local HLS master and its quality, subtitles in sync after
+  seeks, a switch both ways mid-play, the scan stopping while casting, a takeover, a STOP from
+  another sender, a cover, an audio layout change, 50 fps, the frames while casting, an image, a
+  VBML hub (one live stream across its loops), a torrent while it downloads (Sintel, file `#6` of
+  its torrent URL) and a lost connection (the device unplugged: an error 15 s later).
+- Not tested yet: the memory path of a full range or RGB source, Android, iOS, macOS and Linux.
 
 ## Open issues
 - An SVT-AV1 file removes the D3D11 device on the nvenc zero copy path (see the Transcode
@@ -186,6 +191,10 @@ stateLoad, duration, the time every second, ended and error. While the device pl
   its emits, it restores `currentOutput` to the index it just lost. Reserving the manager's slot
   stops the crash, but the cast stalls. It predates the Chromecast work. The test stops its scan
   once the output is added.
+- Quitting the runtime after a load that failed in the playlist loader (a missing `.m3u8`, a 403)
+  crashes in the QML engine, after `WControllerApplication` deleted its controllers: a posted event
+  outlives them. It happens locally too and predates the Chromecast work. Flushing the deferred
+  deletes before the controllers go does not fix it.
 
 ## Notes
 The decisions, measurements and fixes behind the design, by area.
