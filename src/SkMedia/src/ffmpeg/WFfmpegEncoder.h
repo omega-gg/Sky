@@ -35,10 +35,6 @@ struct AVCodecParameters;
 struct AVBufferRef;
 struct AVFrame;
 
-//-------------------------------------------------------------------------------------------------
-// WFfmpegEncoder
-//-------------------------------------------------------------------------------------------------
-
 // NOTE: An H264 encoder for the frames of a video from the last one that opened. The frames of
 //       a device go to a hardware encoder as they are, resized on the GPU and a memory frame is
 //       uploaded to it. Otherwise they come to memory.

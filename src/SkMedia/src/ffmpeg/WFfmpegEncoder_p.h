@@ -48,10 +48,6 @@
 struct AVCodec;
 struct SwsContext;
 
-//-------------------------------------------------------------------------------------------------
-// WFfmpegEncoderPrivate
-//-------------------------------------------------------------------------------------------------
-
 class SK_MEDIA_EXPORT WFfmpegEncoderPrivate : public WPrivate
 {
 public:

@@ -51,10 +51,6 @@ class QSslSocket;
 class WFfmpegRelay;
 class WBackendSubtitle;
 
-//-------------------------------------------------------------------------------------------------
-// WChromecastPrivate
-//-------------------------------------------------------------------------------------------------
-
 class SK_MEDIA_EXPORT WChromecastPrivate : public WPrivate
 {
 public:

@@ -33,10 +33,6 @@ class WFfmpegGraphPrivate;
 struct AVFrame;
 struct AVBufferRef;
 
-//-------------------------------------------------------------------------------------------------
-// WFfmpegGraph
-//-------------------------------------------------------------------------------------------------
-
 // NOTE: A video filter, one frame in and one frame out. The filters that work on a device get
 //       'device': a memory frame goes there with an 'hwupload' in the filter string.
 class SK_MEDIA_EXPORT WFfmpegGraph : public WPrivatable

@@ -295,7 +295,7 @@ void WFfmpegRelayPrivate::init()
 }
 
 //-------------------------------------------------------------------------------------------------
-// Functions
+// Private functions
 //-------------------------------------------------------------------------------------------------
 
 // NOTE: The interrupt callback makes FFmpeg give up at once, so the thread ends quickly.
@@ -1560,7 +1560,7 @@ void WFfmpegRelayPrivate::post(int session, WFfmpegPlayer::EventType type,
 }
 
 //-------------------------------------------------------------------------------------------------
-// Static functions
+// Private static functions
 //-------------------------------------------------------------------------------------------------
 
 /* static */ int WFfmpegRelayPrivate::interrupt(void * data)

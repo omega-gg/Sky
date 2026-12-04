@@ -259,7 +259,7 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
 }
 
 //-------------------------------------------------------------------------------------------------
-// Functions
+// Private functions
 //-------------------------------------------------------------------------------------------------
 
 // NOTE: As VLC's, a seek streams again from that time and loads it on the device.

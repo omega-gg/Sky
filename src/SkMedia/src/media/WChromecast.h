@@ -36,10 +36,6 @@
 
 class WChromecastPrivate;
 
-//-------------------------------------------------------------------------------------------------
-// WChromecast
-//-------------------------------------------------------------------------------------------------
-
 // NOTE: A source played on a Chromecast: it drives the device over Cast and a relay streams the
 //       source to it. It has the FFmpeg player's interface and gives the player's events of its
 //       session to its parent, so the backend handles both the same way.

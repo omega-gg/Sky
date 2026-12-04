@@ -37,10 +37,6 @@
 class QHostAddress;
 class WFfmpegRelayPrivate;
 
-//-------------------------------------------------------------------------------------------------
-// WFfmpegRelay
-//-------------------------------------------------------------------------------------------------
-
 // NOTE: A source becomes a live stream over HTTP on the local network for a device that plays
 //       it: Matroska or WebM with the streams it decodes copied and the others transcoded. An
 //       image goes as it is. It knows no protocol, the caller gives its url to the device.

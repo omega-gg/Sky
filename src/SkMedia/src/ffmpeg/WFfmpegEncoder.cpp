@@ -186,7 +186,7 @@ void WFfmpegEncoderPrivate::init()
 }
 
 //-------------------------------------------------------------------------------------------------
-// Functions
+// Private functions
 //-------------------------------------------------------------------------------------------------
 
 AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVBufferRef * device,

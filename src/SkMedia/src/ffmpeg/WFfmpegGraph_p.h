@@ -42,10 +42,6 @@
 struct AVFilterGraph;
 struct AVFilterContext;
 
-//-------------------------------------------------------------------------------------------------
-// WFfmpegGraphPrivate
-//-------------------------------------------------------------------------------------------------
-
 class SK_MEDIA_EXPORT WFfmpegGraphPrivate : public WPrivate
 {
 public:

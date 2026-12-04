@@ -293,7 +293,7 @@ void WChromecastScannerPrivate::init()
 }
 
 //-------------------------------------------------------------------------------------------------
-// Functions
+// Private functions
 //-------------------------------------------------------------------------------------------------
 
 WChromecastService * WChromecastScannerPrivate::getService(const QString & id)
