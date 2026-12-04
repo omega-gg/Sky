@@ -481,8 +481,8 @@ bool WFfmpegRelayPrivate::readImage(int session)
 
 //-------------------------------------------------------------------------------------------------
 
-bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, const QString & url,
-                                                                         bool video, bool audio)
+bool WFfmpegRelayPrivate::openInput(QList<WFfmpegDownloadInput> * inputs,
+                                    const QString               & url, bool video, bool audio)
 {
     AVIOInterruptCB callback = { interrupt, this };
 
@@ -872,7 +872,7 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 //       otherwise, or without a 'device', in software with 'threads'. Android decodes with
 //       MediaCodec in all cases.
 /* static */ AVCodecContext *
-WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFfmpegBase & base,
+WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const AVRational & base,
                                  int threads, AVBufferRef ** device)
 {
     AVCodecID id = parameters->codec_id;
@@ -902,7 +902,7 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 
     avcodec_parameters_to_context(context, parameters);
 
-    context->pkt_timebase = av_make_q(base.num, base.den);
+    context->pkt_timebase = base;
 
     // NOTE: FFmpeg picks the hardware format of the device.
     if (hardware)
@@ -922,8 +922,7 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const WFf
 //       frames of a device stay on the GPU when the encoder takes them.
 bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 {
-    video.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0,
-                                &device);
+    video.decoder = openDecoder(source->codecpar, source->time_base, 0, &device);
 
     if (video.decoder == NULL) return false;
 
@@ -989,7 +988,7 @@ bool WFfmpegRelayPrivate::openVideo(AVStream * source, qreal frameRate)
 // NOTE: The audio goes to AAC, in stereo at 48 kHz.
 bool WFfmpegRelayPrivate::openAudio(AVStream * source)
 {
-    audio.decoder = openDecoder(source->codecpar, WFfmpegPlayerPrivate::getBase(source), 0, NULL);
+    audio.decoder = openDecoder(source->codecpar, source->time_base, 0, NULL);
 
     const AVCodec * encoder = avcodec_find_encoder(AV_CODEC_ID_AAC);
 
@@ -1078,9 +1077,8 @@ int WFfmpegRelayPrivate::writePacket(WFfmpegRelayCodec * codec, AVPacket * packe
     {
         av_buffer_unref(&device);
 
-        AVCodecContext * decoder = openDecoder(codec->source->codecpar,
-                                               WFfmpegPlayerPrivate::getBase(codec->source), 0,
-                                               NULL);
+        AVCodecContext * decoder = openDecoder(codec->source->codecpar, codec->source->time_base,
+                                               0, NULL);
 
         if (decoder)
         {
@@ -1183,7 +1181,7 @@ int WFfmpegRelayPrivate::encodeAudio(AVFrame * frame)
 
         timeAudio += size;
 
-        int result = encode(&audio, frameAudio);
+        result = encode(&audio, frameAudio);
 
         if (result < 0) return result;
     }
@@ -1330,9 +1328,7 @@ AVFrame * WFfmpegRelayPrivate::getPeek(int time)
     {
         avcodec_free_context(&decoderPeek);
 
-        WFfmpegBase base = { 1, 1000, 0 };
-
-        decoderPeek = openDecoder(copy, base, 1, &devicePeek);
+        decoderPeek = openDecoder(copy, FFMPEGRELAY_MSEC, 1, &devicePeek);
 
         avcodec_parameters_free(&copy);
     }
@@ -1361,9 +1357,12 @@ AVFrame * WFfmpegRelayPrivate::getPeek(int time)
     }
 
     // NOTE: The decoder gives its frame once drained.
-    if (result >= 0) avcodec_send_packet(decoderPeek, NULL);
+    if (result >= 0)
+    {
+        avcodec_send_packet(decoderPeek, NULL);
 
-    if (result >= 0) result = avcodec_receive_frame(decoderPeek, frame);
+        result = avcodec_receive_frame(decoderPeek, frame);
+    }
 
     if (result >= 0 && frame->hw_frames_ctx)
     {
@@ -1411,12 +1410,9 @@ void WFfmpegRelayPrivate::clearOutput()
 
     swr_free(&resample);
 
-    if (fifo)
-    {
-        av_audio_fifo_free(fifo);
+    av_audio_fifo_free(fifo);
 
-        fifo = NULL;
-    }
+    fifo = NULL;
 
     avformat_free_context(output);
 

@@ -61,7 +61,7 @@ struct AVFrame;
 struct AVAudioFifo;
 struct SwrContext;
 struct WFfmpegDownloadInput;
-struct WFfmpegBase;
+struct AVRational;
 
 //-------------------------------------------------------------------------------------------------
 // WFfmpegRelaySource
@@ -127,8 +127,8 @@ public: // Functions
 
     bool readImage(int session);
 
-    bool openInput(QList<WFfmpegDownloadInput> * inputs, const QString & url, bool video,
-                                                                                bool audio);
+    bool openInput(QList<WFfmpegDownloadInput> * inputs,
+                   const QString               & url, bool video, bool audio);
 
     bool mux(QList<WFfmpegDownloadInput> * inputs, int session, int at);
 
@@ -166,7 +166,7 @@ public: // Functions
 
 public: // Static functions
     static AVCodecContext * openDecoder(const AVCodecParameters * parameters,
-                                        const WFfmpegBase        & base, int threads,
+                                        const AVRational        & base, int threads,
                                         AVBufferRef ** device);
 
     static int interrupt(void * data);

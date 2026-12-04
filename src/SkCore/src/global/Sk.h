@@ -151,7 +151,7 @@ W_DECLARE_PRIVATE_COPY(Class)    \
 #define SK_NO_BACKENDVLC
 #endif
 
-// NOTE: The Chromecast streams through the relay, its subtitle loads with WBackendSubtitle.
+// NOTE: The Chromecast streams through the relay. Subtitles are loaded with WBackendSubtitle.
 #if defined(SK_NO_FFMPEGRELAY) || defined(SK_NO_BACKENDSUBTITLE)
 #define SK_NO_CHROMECAST
 #endif

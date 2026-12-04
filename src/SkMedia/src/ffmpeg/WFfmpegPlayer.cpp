@@ -2717,19 +2717,12 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
     return "Track " + QString::number(index);
 }
 
-// NOTE: A track is a stream of its input, its id is the stream index. The names count on from the
-//       tracks of that type in the list.
+// NOTE: A track is a stream of its input, its id is the stream index.
 /* static */ void WFfmpegPlayerPrivate::getTracks(QList<WBackendTrack> * tracks,
                                                   AVFormatContext * format, bool video, bool audio)
 {
     int countVideo = 0;
     int countAudio = 0;
-
-    foreach (const WBackendTrack & track, *tracks)
-    {
-        if (track.type == WAbstractBackend::TrackVideo) countVideo++;
-        else                                            countAudio++;
-    }
 
     for (unsigned int i = 0; i < format->nb_streams; i++)
     {
@@ -2758,9 +2751,9 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
     }
 }
 
-// NOTE: The decoder of a codec on the GPU. MediaCodec has decoders of its own, as
-//       h264_mediacodec, their frames come to memory. Elsewhere FFmpeg's own AV1 decoder decodes
-//       on the GPU, dav1d is software only.
+// NOTE: The decoder of a codec on the GPU. MediaCodec has decoders of its own, as h264_mediacodec,
+//       their frames come to memory. Elsewhere FFmpeg's own AV1 decoder decodes on the GPU, dav1d
+//       is software only.
 /* static */ const AVCodec * WFfmpegPlayerPrivate::getDecoderHardware(int id)
 {
     AVCodecID codec = static_cast<AVCodecID> (id);
@@ -2778,7 +2771,7 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
 #ifndef Q_OS_ANDROID
 
-// NOTE: The device of the platform, when the decoder decodes on it.
+// NOTE: The device of the platform when the decoder decodes on it.
 /* static */ bool
 WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder, AVBufferRef ** device)
 {

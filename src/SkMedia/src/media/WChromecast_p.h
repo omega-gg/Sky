@@ -74,15 +74,14 @@ public: // Functions
     void clearConnection();
     void clearApplication();
 
-    void send(const QString & destination, const char * name, QJsonObject object);
+    void send(const QString & destination, const char * name, const QString & type,
+              QJsonObject object = QJsonObject());
 
-    void sendMedia(const QString & type);
+    void sendMedia(const QString & type, QJsonObject object = QJsonObject());
 
     void sendVolume();
 
     void sendLoad();
-
-    void sendConnect(const QString & destination);
 
     void launch();
 
@@ -156,11 +155,9 @@ public: // Variables
     bool loaded;
     bool playing;
 
-    // NOTE: The device plays, the time goes on from its last status.
-    bool clocking;
-
     qreal currentTime;
 
+    // NOTE: While timerTime runs the device plays, the time goes on from its last status.
     QElapsedTimer clock;
 
     // NOTE: 0 copies what the device decodes, 1 transcodes the video, 2 the audio as well.

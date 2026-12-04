@@ -299,9 +299,9 @@ int WFfmpegEncoderPrivate::sendFrame(AVFrame * frame)
 //       copy costs less than a resize on the CPU.
 AVFrame * WFfmpegEncoderPrivate::applyGraph(AVFrame * frame)
 {
-    if (graphFormat != frame->format || graphWidth != frame->width
+    if (graphFormat != frame->format
         ||
-        graphHeight != frame->height)
+        graphWidth != frame->width || graphHeight != frame->height)
     {
         graphFormat = frame->format;
         graphWidth  = frame->width;
@@ -323,7 +323,7 @@ AVFrame * WFfmpegEncoderPrivate::applyGraph(AVFrame * frame)
     return frameScaled;
 }
 
-// NOTE: A device frame comes to memory, then to the size and format of the encoder when they
+// NOTE: A device frame comes to memory then to the size and format of the encoder when they
 //       differ.
 AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
 {

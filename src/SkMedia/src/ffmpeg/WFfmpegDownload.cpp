@@ -506,8 +506,8 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 }
 
 /* static */ void WFfmpegDownloadPrivate::appendInput(QList<WFfmpegDownloadInput> * inputs,
-                                                     AVFormatContext * format, int video,
-                                                                               int audio)
+                                                      AVFormatContext             * format,
+                                                      int video, int audio)
 {
     WFfmpegDownloadInput input;
 
@@ -526,7 +526,6 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
     inputs->append(input);
 }
 
-// NOTE: The end of an input is not an error.
 /* static */ int WFfmpegDownloadPrivate::readInputs(QList<WFfmpegDownloadInput> * inputs)
 {
     int result = 0;
@@ -535,6 +534,7 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
     {
         result = readInput(&((*inputs)[i]));
 
+        // NOTE: The end of an input is not an error.
         if (result == AVERROR_EOF) result = 0;
     }
 

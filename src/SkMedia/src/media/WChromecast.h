@@ -40,8 +40,9 @@ class WChromecastPrivate;
 // WChromecast
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: A source played on a Chromecast, the relay streams it. Its interface is the FFmpeg
-//       player's, and so are the events it gives the backend, its parent.
+// NOTE: A source played on a Chromecast: it drives the device over Cast and a relay streams the
+//       source to it. It has the FFmpeg player's interface and gives the player's events of its
+//       session to its parent, so the backend handles both the same way.
 class SK_MEDIA_EXPORT WChromecast : public QObject, public WPrivatable
 {
     Q_OBJECT

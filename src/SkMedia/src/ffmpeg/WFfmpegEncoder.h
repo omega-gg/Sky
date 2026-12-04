@@ -39,8 +39,8 @@ struct AVFrame;
 // WFfmpegEncoder
 //-------------------------------------------------------------------------------------------------
 
-// NOTE: An H264 encoder for the frames of a video, from the last one that opened. The frames of
-//       a device go to a hardware encoder as they are, resized on the GPU, and a memory frame is
+// NOTE: An H264 encoder for the frames of a video from the last one that opened. The frames of
+//       a device go to a hardware encoder as they are, resized on the GPU and a memory frame is
 //       uploaded to it. Otherwise they come to memory.
 class SK_MEDIA_EXPORT WFfmpegEncoder : public WPrivatable
 {
@@ -48,14 +48,14 @@ public:
     WFfmpegEncoder();
 
 public: // Interface
-    // NOTE: The device the frames are decoded on, NULL for none, and the parameters of their
+    // NOTE: The device the frames are decoded on NULL for none and the parameters of their
     //       source, for their colors.
     bool open(AVBufferRef * device, const AVCodecParameters * parameters, int width, int height,
               qreal frameRate, int bitRate, bool header);
 
     void close();
 
-    // NOTE: The frame stays with the caller, with its time in milliseconds. NULL drains the
+    // NOTE: The frame stays with the caller with its time in milliseconds. NULL drains the
     //       encoder, its packets come from avcodec_receive_packet on the context.
     int send(AVFrame * frame);
 

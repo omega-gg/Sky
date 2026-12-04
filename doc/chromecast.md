@@ -132,10 +132,11 @@ The test lives in `Sky-runtime/test`, with its media and logs in `test/chromecas
 `log`, ignored by git). `sky.exe` needs the Qt bin folders on its PATH.
 
 **`sky-cast.sky`** runs on top of the player:
-`bin/sky.exe test/sky-cast.sky <video> [options]`. The video is a URL, a path, or a file name of
-`chromecast/media`. It scans, selects the device by its name, plays the video and logs each event
-with a `CAST` prefix: start, playing, stateLoad, duration, the time every second, ended and
-error. While the device plays, it calls `getFrameGray` and `getFrame` every 3 s (`CAST peek`).
+`bin/sky.exe <absolute path>/test/sky-cast.sky <video> [options]`, a relative script path fails to
+load. The video is a URL, a path, or a file name of `chromecast/media`. It scans, selects the
+device by its name, plays the video and logs each event with a `CAST` prefix: start, playing,
+stateLoad, duration, the time every second, ended and error. While the device plays, it calls
+`getFrameGray` and `getFrame` every 3 s (`CAST peek`).
 
 | Option | Effect |
 |---|---|

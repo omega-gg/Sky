@@ -162,10 +162,9 @@ WChromecastPrivate::WChromecastPrivate(WChromecast * p) : WPrivate(p) {}
     {
         QJsonObject object;
 
-        object.insert("type",      "STOP");
         object.insert("sessionId", application);
 
-        send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, object);
+        send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, "STOP", object);
 
         // NOTE: The socket outlives us until the STOP is written, an abort drops it and the
         //       device plays on.
@@ -205,11 +204,10 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
 
     length = -1;
 
-    started  = false;
-    ready    = false;
-    loaded   = false;
-    playing  = false;
-    clocking = false;
+    started = false;
+    ready   = false;
+    loaded  = false;
+    playing = false;
 
     currentTime = 0;
 
@@ -299,14 +297,14 @@ void WChromecastPrivate::clear()
     started = false;
 
     clearMedia();
+
+    session++;
 }
 
 void WChromecastPrivate::clearMedia()
 {
     ready  = false;
     loaded = false;
-
-    clocking = false;
 
     requestLoad = 0;
 
@@ -341,8 +339,11 @@ void WChromecastPrivate::clearApplication()
 
 //-------------------------------------------------------------------------------------------------
 
-void WChromecastPrivate::send(const QString & destination, const char * name, QJsonObject object)
+void WChromecastPrivate::send(const QString & destination, const char * name,
+                              const QString & type, QJsonObject object)
 {
+    object.insert("type", type);
+
     // NOTE: The receiver and media messages carry a request id.
     if (qstrcmp(name, CHROMECAST_RECEIVER) == 0 || qstrcmp(name, CHROMECAST_MEDIA) == 0)
     {
@@ -356,14 +357,11 @@ void WChromecastPrivate::send(const QString & destination, const char * name, QJ
     socket->write(getMessage(destination, name, payload));
 }
 
-void WChromecastPrivate::sendMedia(const QString & type)
+void WChromecastPrivate::sendMedia(const QString & type, QJsonObject object)
 {
-    QJsonObject object;
-
-    object.insert("type",           type);
     object.insert("mediaSessionId", media);
 
-    send(transport, CHROMECAST_MEDIA, object);
+    send(transport, CHROMECAST_MEDIA, type, object);
 }
 
 void WChromecastPrivate::sendVolume()
@@ -374,11 +372,9 @@ void WChromecastPrivate::sendVolume()
 
     QJsonObject object;
 
-    object.insert("type",           "SET_VOLUME");
-    object.insert("mediaSessionId", media);
-    object.insert("volume",         level);
+    object.insert("volume", level);
 
-    send(transport, CHROMECAST_MEDIA, object);
+    sendMedia("SET_VOLUME", object);
 }
 
 // NOTE: The url the device sees is the address it reaches us at.
@@ -440,23 +436,13 @@ void WChromecastPrivate::sendLoad()
         object.insert("activeTrackIds", QJsonArray() << CHROMECAST_TRACK);
     }
 
-    object.insert("type",        "LOAD");
     object.insert("media",       item);
     object.insert("autoplay",    playing);
     object.insert("currentTime", 0);
 
-    send(transport, CHROMECAST_MEDIA, object);
+    send(transport, CHROMECAST_MEDIA, "LOAD", object);
 
     requestLoad = request;
-}
-
-void WChromecastPrivate::sendConnect(const QString & destination)
-{
-    QJsonObject object;
-
-    object.insert("type", "CONNECT");
-
-    send(destination, CHROMECAST_CONNECTION, object);
 }
 
 // NOTE: We open the Default Media Receiver, its status gives the transport we talk to.
@@ -464,10 +450,9 @@ void WChromecastPrivate::launch()
 {
     QJsonObject object;
 
-    object.insert("type",  "LAUNCH");
     object.insert("appId", CHROMECAST_APPLICATION);
 
-    send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, object);
+    send(CHROMECAST_TARGET, CHROMECAST_RECEIVER, "LAUNCH", object);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -516,13 +501,7 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
     if (name == CHROMECAST_HEARTBEAT)
     {
-        if (type != "PING") return;
-
-        QJsonObject pong;
-
-        pong.insert("type", "PONG");
-
-        send(source, CHROMECAST_HEARTBEAT, pong);
+        if (type == "PING") send(source, CHROMECAST_HEARTBEAT, "PONG");
     }
     else if (name == CHROMECAST_RECEIVER)
     {
@@ -564,7 +543,7 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
 
         transport = id;
 
-        sendConnect(transport);
+        send(transport, CHROMECAST_CONNECTION, "CONNECT");
 
         // NOTE: The receiver started again, its media session is gone.
         media = -1;
@@ -647,8 +626,6 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
         {
             media = -1;
 
-            clocking = false;
-
             timerTime.stop();
 
             post(WFfmpegPlayer::EventEndReached);
@@ -656,8 +633,6 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
     }
     else if (state == "BUFFERING")
     {
-        clocking = false;
-
         timerTime.stop();
 
         post(WFfmpegPlayer::EventBuffering, 0);
@@ -678,8 +653,6 @@ void WChromecastPrivate::applyStatus(const QJsonObject & status)
 // NOTE: The time goes out now, then every 250 milliseconds while it runs.
 void WChromecastPrivate::setClock(bool running)
 {
-    clocking = running;
-
     clock.restart();
 
     post(WFfmpegPlayer::EventTimeChanged, getTime());
@@ -715,7 +688,7 @@ int WChromecastPrivate::getTime() const
 {
     int time = start + qRound(currentTime * 1000);
 
-    if (clocking) time += clock.elapsed();
+    if (timerTime.isActive()) time += clock.elapsed();
 
     // NOTE: The start of a stream with B frames is a little before zero.
     return qMax(0, time);
@@ -763,7 +736,7 @@ void WChromecastPrivate::onEncrypted()
 
     timerBeat.start();
 
-    sendConnect(CHROMECAST_TARGET);
+    send(CHROMECAST_TARGET, CHROMECAST_CONNECTION, "CONNECT");
 
     launch();
 }
@@ -867,8 +840,6 @@ void WChromecastPrivate::onTime()
 
     if (image && time >= CHROMECAST_IMAGE)
     {
-        clocking = false;
-
         timerTime.stop();
 
         post(WFfmpegPlayer::EventEndReached);
@@ -890,11 +861,7 @@ void WChromecastPrivate::onBeat()
         return;
     }
 
-    QJsonObject ping;
-
-    ping.insert("type", "PING");
-
-    send(CHROMECAST_TARGET, CHROMECAST_HEARTBEAT, ping);
+    send(CHROMECAST_TARGET, CHROMECAST_HEARTBEAT, "PING");
 
     if (media != -1) sendMedia("GET_STATUS");
 }
@@ -919,8 +886,6 @@ void WChromecast::setSource(const QString & url, const QString     & audio,
     Q_D(WChromecast);
 
     d->clear();
-
-    d->session++;
 
     if (d->url != url)
     {
@@ -949,7 +914,7 @@ void WChromecast::play(int at)
 
     if (d->image)
     {
-        if (d->loaded && d->clocking == false) d->setClock(true);
+        if (d->loaded && d->timerTime.isActive() == false) d->setClock(true);
     }
     else if (d->media != -1) d->sendMedia("PLAY");
 }
@@ -964,7 +929,7 @@ void WChromecast::pause()
 
     if (d->image)
     {
-        if (d->clocking) d->currentTime += d->clock.elapsed() / 1000.0;
+        if (d->timerTime.isActive()) d->currentTime += d->clock.elapsed() / 1000.0;
 
         d->setClock(false);
     }
@@ -976,8 +941,6 @@ void WChromecast::stop()
     Q_D(WChromecast);
 
     d->clear();
-
-    d->session++;
 }
 
 void WChromecast::seek(int msec)

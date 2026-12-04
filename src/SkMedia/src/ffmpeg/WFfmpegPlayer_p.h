@@ -224,8 +224,8 @@ public: // Static functions
 
     static QString getName(AVStream * stream, int index);
 
-    static void getTracks(QList<WBackendTrack> * tracks, AVFormatContext * format, bool video,
-                                                                                  bool audio);
+    static void getTracks(QList<WBackendTrack> * tracks,
+                          AVFormatContext      * format, bool video, bool audio);
 
     static const AVCodec * getDecoderHardware(int id);
 
