@@ -157,6 +157,9 @@ void WMediaDownloadPrivate::finish(bool ok)
 
     Sk::bmlPair(vbml, "type", "track", "\n\n");
 
+    // NOTE: The original url.
+    addValue(vbml, "fallback", track.value("source").toString());
+
     // NOTE: The file is next to the VBML.
     addValue(vbml, "source", fileName.mid(fileName.lastIndexOf('/') + 1));
 
