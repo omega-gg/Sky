@@ -84,11 +84,11 @@ signals:
 
     if (content.startsWith("<?xml"))
     {
-        content = Sk::sliceIn(content, "<body>", "</body>");
+        QString body = Sk::sliceIn(content, "<body>", "</body>");
 
-        if (content.isEmpty())
+        if (body.isEmpty())
         {
-            // NOTE: This format seems to be deprecated but we keep it for now.
+            // NOTE: This is the default format when the 'fmt' is missing.
 
             content = Sk::sliceIn(content, "<transcript>", "</transcript>");
 
@@ -113,7 +113,7 @@ signals:
         }
         else
         {
-            QStringList array = Sk::split(content, "</p>");
+            QStringList array = Sk::split(body, "</p>");
 
             foreach (const QString & string, array)
             {
