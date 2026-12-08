@@ -202,8 +202,8 @@ The decisions, measurements and fixes behind the design, by area.
 - `WFfmpegDownloadPrivate::openFormat`: the open step of `openInput`, shared with the relay, as
   `appendInput` (the input of a video and an audio stream). The relay also takes `readInputs`,
   `getInput` (the earliest packet), `getPacketTime` and `closeInputs`.
-- `WBackendSubtitle` parses the subtitle (SRT, the XML formats, any file `WLibraryItem` loads), so
-  no FFmpeg subtitle demuxer is needed. `WChromecastPrivate` reads its cues as a friend.
+- `WBackendSubtitle` parses the subtitle (SRT, which backends convert to, any file `WLibraryItem`
+  loads), so no FFmpeg subtitle demuxer is needed. `WChromecastPrivate` reads its cues as a friend.
 
 **Subtitles and time**
 - The receiver draws a cue on a black box by default. LOAD sends a `textTrackStyle` matching
