@@ -27,6 +27,8 @@ Boost_version="1.86.0"
 
 MinGW_version="13.1.0"
 
+WebView2_version="1.0.4370.26"
+
 #--------------------------------------------------------------------------------------------------
 # environment
 
@@ -172,6 +174,8 @@ libtorrent="$external/libtorrent/$libtorrent_version"
 
 Boost="$external/Boost/$Boost_version"
 
+WebView2="$external/WebView2/$WebView2_version"
+
 # NOTE windows: Ensure we use the proper find.
 if [ -x /usr/bin/find ]; then
 
@@ -203,6 +207,11 @@ touch  build/.gitignore
 
 rm -rf include/Qt4
 rm -rf include/Qt5
+
+#----------------------------------------------------------------------------------------------
+# WebView2
+
+rm -rf include/WebView2
 
 #----------------------------------------------------------------------------------------------
 # FFmpeg
@@ -377,6 +386,19 @@ fi
 if [ $compiler = "mingw" ]; then
 
     cp "$MinGW"/libz.a lib
+fi
+
+#--------------------------------------------------------------------------------------------------
+# WebView2
+#--------------------------------------------------------------------------------------------------
+
+if [ $compiler = "mingw" -a $qt = "qt6" ]; then
+
+    echo "COPYING WebView2"
+
+    cp -r "$WebView2"/include include/WebView2
+
+    cp "$WebView2"/WebView2Loader.dll lib
 fi
 
 #--------------------------------------------------------------------------------------------------

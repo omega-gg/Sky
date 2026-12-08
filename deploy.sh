@@ -382,11 +382,12 @@ else
         mkdir -p $deploy/QtQml/WorkerScript
         mkdir -p $deploy/QtQuick3D
 
-        if [ $compiler != "mingw" ]; then
+        mkdir -p $deploy/webview
 
-            mkdir -p $deploy/webview
+        mkdir -p $deploy/QtWebView
 
-            mkdir -p $deploy/QtWebView
+        if [ $1 = "linux" ]; then
+
             mkdir -p $deploy/QtWebEngine
             mkdir -p $deploy/QtWebChannel
         fi
@@ -408,14 +409,6 @@ else
             cp "$Qt"/bin/libEGL.dll    $deploy
             cp "$Qt"/bin/libGLESv2.dll $deploy
         else
-            if [ $compiler != "mingw" ]; then
-
-                # NOTE: Required for the webview.
-                cp -r "$Qt"/resources $deploy
-
-                cp "$Qt"/bin/QtWebEngineProcess* $deploy
-            fi
-
             # FFmpeg
             cp "$Qt"/bin/av*.dll $deploy
             cp "$Qt"/bin/sw*.dll $deploy
@@ -442,12 +435,7 @@ else
             cp "$Qt/bin/$QtX"Core5Compat.dll $deploy
             cp "$Qt/bin/$QtX"QmlMeta.dll     $deploy
             cp "$Qt/bin/$QtX"ShaderTools.dll $deploy
-
-            if [ $compiler != "mingw" ]; then
-
-                cp "$Qt/bin/$QtX"Positioning.dll $deploy
-                cp "$Qt/bin/$QtX"Web*.dll        $deploy
-            fi
+            cp "$Qt/bin/$QtX"WebView*.dll    $deploy
         fi
 
         if [ -f "$Qt/bin/$QtX"QmlModels.dll ]; then
@@ -471,9 +459,14 @@ else
 
             cp "$Qt"/plugins/multimedia/ffmpegmediaplugin.dll $deploy/multimedia
 
-            if [ $compiler != "mingw" ]; then
+            # NOTE MinGW: Qt builds its WebView2 backend with MSVC only, so we build ours.
+            if [ $compiler = "mingw" ]; then
 
-                cp "$Qt"/plugins/webview/*.dll $deploy/webview
+                cp lib/webview/qtwebview_webview2.dll $deploy/webview
+
+                cp lib/WebView2Loader.dll $deploy
+            else
+                cp "$Qt"/plugins/webview/qtwebview_webview2.dll $deploy/webview
             fi
         fi
 
@@ -484,13 +477,7 @@ else
 
             copyQml QtQml/WorkerScript dll
             copyQml QtQuick3D          dll
-
-            if [ $compiler != "mingw" ]; then
-
-                copyQml QtWebView    dll
-                copyQml QtWebEngine  dll
-                copyQml QtWebChannel dll
-            fi
+            copyQml QtWebView          dll
         fi
 
     elif [ $1 = "macOS" ]; then
@@ -519,29 +506,8 @@ else
             copyMacOS QtConcurrent
             copyMacOS QtCore5Compat
             copyMacOS QtQmlMeta
-            copyMacOS QtPositioning
             copyMacOS QtShaderTools
             copyMacOS QtWebView
-            copyMacOS QtWebViewQuick
-            copyMacOS QtWebChannel
-            copyMacOS QtWebChannelQuick
-            copyMacOS QtWebEngineCore
-            copyMacOS QtWebEngineQuick
-            copyMacOS QtWebEngineQuickDelegatesQml
-            copyMacOS QtWebEngineWidgets
-
-            # NOTE: Required for the webview.
-
-            mkdir -p $deploy/resources
-
-            path="$Qt/lib/QtWebEngineCore.framework/Versions/$qx/Resources"
-
-            cp "$path"/*.dat $deploy/resources
-            cp "$path"/*.pak $deploy/resources
-            cp "$path"/*.bin $deploy/resources
-
-            cp  "$Qt"/lib/QtWebEngineCore.framework/Helpers/QtWebEngineProcess.app/Contents/MacOS/QtWebEngineProcess \
-                $deploy
         fi
 
         if [ -f "$Qt"/lib/QtQmlModels.framework/Versions/$qx/QtQmlModels ]; then
@@ -567,7 +533,7 @@ else
 
             cp "$Qt"/plugins/multimedia/libffmpegmediaplugin.dylib $deploy/multimedia
 
-            cp "$Qt"/plugins/webview/libqtwebview*.dylib $deploy/webview
+            cp "$Qt"/plugins/webview/libqtwebview_darwin.dylib $deploy/webview
         fi
 
         copyQml $QtQuick     dylib
@@ -577,16 +543,11 @@ else
 
             copyQml QtQml/WorkerScript dylib
             copyQml QtQuick3D          dylib
-
-            copyQml QtWebView    dylib
-            copyQml QtWebEngine  dylib
-            copyQml QtWebChannel dylib
+            copyQml QtWebView          dylib
 
             # FIXME Qt6: We need to resign each Qt dependencies to avoid runtime issues.
 
             codesign --force --deep --sign - $deploy/Qt*.dylib
-
-            codesign --force --deep --sign - $deploy/QtWebEngineProcess
         fi
 
     elif [ $1 = "iOS" ]; then

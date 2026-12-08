@@ -13,10 +13,8 @@ isEmpty(TOOLS) {
         SUBDIRS += src/SkMultimedia
     }
 
-    # NOTE Qt5 Windows: The WebView module is only available for MSVC but currently unsupported.
-    # contains(QT_MAJOR_VERSION, 4) {
-    #     SUBDIRS += src/SkWeb
-    # }
+    # NOTE MinGW: Qt builds its WebView2 backend with MSVC only.
+    win32-g++:greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += src/3rdparty/qtwebview2
 
     # NOTE iOS: Torrents are not available.
     !ios: SUBDIRS += src/SkTorrent
