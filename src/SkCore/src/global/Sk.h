@@ -124,7 +124,10 @@ W_DECLARE_PRIVATE_COPY(Class)    \
 #endif
 
 //-------------------------------------------------------------------------------------------------
-// Torrent
+
+#ifndef QT_6
+#define SK_NO_LOADERWEB
+#endif
 
 #ifdef SK_NO_TORRENT
 #define SK_NO_CONTROLLERTORRENT

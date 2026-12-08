@@ -14,6 +14,5 @@ includeGenerator="../deploy/includeGenerator"
 "$includeGenerator" ../../src/SkMedia/src      SkMedia
 "$includeGenerator" ../../src/SkBarcode/src    SkBarcode
 "$includeGenerator" ../../src/SkMultimedia/src SkMultimedia
-"$includeGenerator" ../../src/SkWeb/src        SkWeb
 "$includeGenerator" ../../src/SkTorrent/src    SkTorrent
 "$includeGenerator" ../../src/SkBackend/src    SkBackend

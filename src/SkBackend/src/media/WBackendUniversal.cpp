@@ -4659,8 +4659,14 @@ WBackendNetQuery::Type WBackendUniversalPrivate::getTypeQuery(const QString & st
     if (string == "torrent") return WBackendNetQuery::TypeTorrent;
 #endif
 
+#ifdef SK_NO_LOADERWEB
     if (string == "account") return WBackendNetQuery::TypeAccount;
     else                     return WBackendNetQuery::TypeDefault;
+#else
+    if      (string == "web")     return WBackendNetQuery::TypeWeb;
+    else if (string == "account") return WBackendNetQuery::TypeAccount;
+    else                          return WBackendNetQuery::TypeDefault;
+#endif
 }
 
 WTrack::Type WBackendUniversalPrivate::getTypeTrack(const QString & string) const

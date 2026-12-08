@@ -121,6 +121,11 @@ WSingleApplication::WSingleApplication(int & argc, char ** argv)
     qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "1");
 #endif
 
+#if defined(Q_OS_LINUX) && defined(Q_OS_ANDROID) == false && defined(SK_NO_LOADERWEB) == false
+    // NOTE linux: The WebEngine of WLoaderWeb requires this before the application.
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+#endif
+
     if (api == QSGRendererInterface::Null)
     {
 #ifdef SK_SOFTWARE

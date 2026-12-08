@@ -1,10 +1,10 @@
 //=================================================================================================
 /*
-    Copyright (C) 2015-2020 Sky kit authors. <http://omega.gg/Sky>
+    Copyright (C) 2015-2026 Sky kit authors. <http://omega.gg/Sky>
 
     Author: Benjamin Arnaud. <http://bunjee.me> <bunjee@omega.gg>
 
-    This file is part of SkWeb.
+    This file is part of SkGui.
 
     - GNU Lesser General Public License Usage:
     This file may be used under the terms of the GNU Lesser General Public License version 3 as
@@ -20,49 +20,43 @@
 */
 //=================================================================================================
 
-#ifndef WLOADERWEB_P_H
-#define WLOADERWEB_P_H
+#ifndef WLOADERWEB_H
+#define WLOADERWEB_H
 
-/*  W A R N I N G
-    -------------
-
-    This file is not part of the Sk API. It exists purely as an
-    implementation detail. This header file may change from version to
-    version without notice, or even be removed.
-
-    We mean it.
-*/
-
-#include <private/WAbstractLoader_p>
+// Sk includes
+#include <WAbstractLoader>
 
 #ifndef SK_NO_LOADERWEB
 
 // Forward declarations
-#ifdef QT_4
-class QNetworkAccessManager;
-#endif
-class WLoaderWebPage;
+class WLoaderWebPrivate;
 
-class SK_WEB_EXPORT WLoaderWebPrivate : public WAbstractLoaderPrivate
+class SK_GUI_EXPORT WLoaderWeb : public WAbstractLoader
 {
+    Q_OBJECT
+
 public:
-    WLoaderWebPrivate(WLoaderWeb * p);
+    // NOTE: Fetches the queries in a hidden web view, it passes the browser checks of a site
+    //       (TLS fingerprint, Anubis, Cloudflare) the first time we hit it.
+    explicit WLoaderWeb(QObject * parent = NULL);
 
-    void init();
+protected: // WAbstractLoader implementation
+    /* virtual */ QIODevice * load(WRemoteData * data);
 
-public: // Slots
-    void onLoadFinished(bool ok);
+protected: // WAbstractLoader reimplementation
+    /* virtual */ void abort(QIODevice * reply);
 
-public: // Variables
-#ifdef QT_4
-    QNetworkAccessManager * manager;
-#endif
+private:
+    W_DECLARE_PRIVATE(WLoaderWeb)
 
-    QHash<QIODevice *, WLoaderWebPage *> pages;
+    Q_PRIVATE_SLOT(d_func(), void onLoaded())
 
-protected:
-    W_DECLARE_PUBLIC(WLoaderWeb)
+    Q_PRIVATE_SLOT(d_func(), void onResult(int, const QVariant &))
+
+    Q_PRIVATE_SLOT(d_func(), void onTimeout())
 };
 
+#include <private/WLoaderWeb_p>
+
 #endif // SK_NO_LOADERWEB
-#endif // WLOADERWEB_P_H
+#endif // WLOADERWEB_H

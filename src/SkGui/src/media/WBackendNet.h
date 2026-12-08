@@ -51,7 +51,7 @@ public: // Enums
     {
         TypeDefault,
         TypeVbml,
-        //TypeWeb,
+        TypeWeb,
         TypeImage,
         TypeTorrent,
         TypeAccount
