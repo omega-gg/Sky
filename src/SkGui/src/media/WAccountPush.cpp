@@ -158,6 +158,8 @@ void WAccountPushPrivate::onPush()
     body.insert("p_device", device);
     body.insert("p_key",    WControllerPlaylist::cleanSource(source));
     body.insert("p_url",    source);
+    body.insert("p_title",  playlist->trackTitle(0));
+    body.insert("p_cover",  playlist->trackCover(0));
 
     QNetworkReply * reply = account->post(urlPush,
                                           QJsonDocument(body).toJson(QJsonDocument::Compact));

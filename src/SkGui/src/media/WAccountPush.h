@@ -41,8 +41,9 @@ class SK_GUI_EXPORT WAccountPush : public QObject, public WPrivatable
     Q_OBJECT
 
 public:
-    // NOTE: Pushes the track at index 0 of the playlist each time it changes, after registering
-    //       this device for the app. The tracks removed from the playlist are removed too.
+    // NOTE: Pushes the source, title and cover of the track at index 0 of the playlist each time
+    //       it changes, after registering this device for the app. The tracks removed from the
+    //       playlist are removed too.
     WAccountPush(WAccount * account, WPlaylist * playlist, const QString & app,
                  const QString & urlDevice, const QString & urlPush, const QString & urlRemove,
                  QObject * parent = NULL);
