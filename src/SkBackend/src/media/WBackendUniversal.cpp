@@ -74,6 +74,7 @@ static const QString BACKENDUNIVERSAL_FUNCTIONS = \
     "SET|"
     "NUMBER|"
     "TIME|"
+    "TIME_TEXT|"
     "DATE|"
     "ADD|"
     "SUB|"
@@ -493,6 +494,28 @@ inline QVariant time(const WBackendUniversalNode * node,
                                    node->getString(parameters, 1));
 
     return Sk::getMsecs(time);
+}
+
+inline QVariant timeText(const WBackendUniversalNode * node,
+                         WBackendUniversalParameters * parameters)
+{
+#ifdef SK_BACKEND_LOG
+    qDebug("TIME_TEXT");
+#endif
+
+    if (node->nodes.count() < 2) return QString();
+
+    int msec = node->getInt(parameters, 0);
+
+#ifdef QT_4
+    QTime time;
+
+    time = time.addMSecs(msec);
+#else
+    QTime time = QTime::fromMSecsSinceStartOfDay(msec);
+#endif
+
+    return time.toString(node->getString(parameters, 1));
 }
 
 inline QVariant date(const WBackendUniversalNode * node,
@@ -2439,6 +2462,7 @@ void populateHash()
     hash.insert("SET",                    set);
     hash.insert("NUMBER",                 number);
     hash.insert("TIME",                   time);
+    hash.insert("TIME_TEXT",              timeText);
     hash.insert("DATE",                   date);
     hash.insert("ADD",                    add);
     hash.insert("SUB",                    sub);
