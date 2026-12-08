@@ -75,7 +75,7 @@ static const int CONTROLLERDOWNLOAD_MAX_JOBS = 16;
 // Interface
 //-------------------------------------------------------------------------------------------------
 
-QByteArray WRemoteData::readAll()
+/* Q_INVOKABLE */ QByteArray WRemoteData::readAll()
 {
     if (_reply)
     {
@@ -86,7 +86,7 @@ QByteArray WRemoteData::readAll()
 
 //-------------------------------------------------------------------------------------------------
 
-QIODevice * WRemoteData::takeReply(QObject * parent)
+/* Q_INVOKABLE */ QIODevice * WRemoteData::takeReply(QObject * parent)
 {
     if (_reply)
     {
@@ -103,7 +103,7 @@ QIODevice * WRemoteData::takeReply(QObject * parent)
 
 //-------------------------------------------------------------------------------------------------
 
-void WRemoteData::abort()
+/* Q_INVOKABLE */ void WRemoteData::abort()
 {
     if (_loader && _reply)
     {
@@ -216,7 +216,7 @@ bool WRemoteData::hasError() const
     return (_error.isEmpty() == false);
 }
 
-QString WRemoteData::error() const
+/* Q_INVOKABLE */ QString WRemoteData::error() const
 {
     return _error;
 }

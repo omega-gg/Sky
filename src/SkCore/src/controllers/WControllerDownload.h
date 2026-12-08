@@ -90,11 +90,11 @@ public:
     /* virtual */ ~WRemoteData();
 
 public: // Interface
-    QByteArray readAll();
+    Q_INVOKABLE QByteArray readAll();
 
-    QIODevice * takeReply(QObject * parent = NULL);
+    Q_INVOKABLE QIODevice * takeReply(QObject * parent = NULL);
 
-    void abort();
+    Q_INVOKABLE void abort();
 
 signals:
     void loaded(WRemoteData * data);
@@ -127,7 +127,7 @@ public: // Properties
 
     bool hasError() const;
 
-    QString error() const;
+    Q_INVOKABLE QString error() const;
 
 private: // Variables
     WAbstractLoader * _loader;
