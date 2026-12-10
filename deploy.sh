@@ -508,6 +508,7 @@ else
             copyMacOS QtQmlMeta
             copyMacOS QtShaderTools
             copyMacOS QtWebView
+            copyMacOS QtWebViewQuick
         fi
 
         if [ -f "$Qt"/lib/QtQmlModels.framework/Versions/$qx/QtQmlModels ]; then
