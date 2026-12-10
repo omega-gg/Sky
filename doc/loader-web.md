@@ -201,15 +201,9 @@ itself ships for MinGW. We build the backend ourselves:
   `QtWebEngineProcess` moves, for Linux only.
 
 **Sky-runtime**
-- **`src/controllers/ControllerCore.{h,cpp}`:**
-  - under `#ifndef SK_NO_LOADERWEB`, `_loaderWeb = new WLoaderWeb(this)` is registered on
-    `TypeWeb`;
-  - `Q_PROPERTY(WAbstractLoader * loaderWeb …)` exposes it;
-  - a `controllerDownload` context property is added beside `controllerFile`.
-- **`test/sky-web.sky`:** `sky sky-web.sky <url>... [quit=<ms>]`.
-  - It calls `controllerDownload.getData(core.loaderWeb, url, item)` in sequence.
-  - It logs a `WEB` line with the url, the ms, the error, the size and the `<title>`.
-  - Logs go to `test/web/log/` (an empty `.gitignore`).
+- **`src/controllers/ControllerCore.cpp`:** under `#ifndef SK_NO_LOADERWEB`, a `WLoaderWeb` is
+  registered on `TypeWeb`, like `WLoaderBarcode`. QML doesn't see it.
+- **`test/sky-subtitle.sky`** tests it through a real backend (see Learnings).
 
 ## Verification (one targeted check at a time)
 1. **Test first:** build the MinGW WebView2 backend, then run a throwaway QML file in the
@@ -233,7 +227,7 @@ itself ships for MinGW. We build the backend ourselves:
 7. **Idle and abort:**
    - 60 s after the last request, the engine processes are gone;
    - quitting during a challenge doesn't crash or hang.
-8. **Linux and Android:** the same `sky-web.sky` run, with WebEngine on Linux and a device on
+8. **Linux and Android:** the same `sky-subtitle.sky` run, with WebEngine on Linux and a device on
    Android. macOS and iOS come after.
 
 ## Risks
@@ -262,9 +256,8 @@ itself ships for MinGW. We build the backend ourselves:
 - **MinGW backend:** besides `Callback`, the shim needs `__CRT_UUID_DECL` for the 12 WebView2
   interfaces that `ComPtr` and `Callback` query, and `Q_ASSERT_SUCCEEDED`, which Qt defines for
   MSVC only. The plugin links `ole32` for `CoTaskMemFree`, and `L#x` becomes `QStringLiteral(#x)`.
-- **Moc:** a Qt 6 `Q_PROPERTY` needs the complete type, so `ControllerCore.h` adds
-  `Q_MOC_INCLUDE("WAbstractLoader")` for `loaderWeb`.
-- **Measured** on Windows 11 with WebView2, from `sky-web.sky`:
+- **Measured** on Windows 11 with WebView2, from a URL test since replaced by
+  `sky-subtitle.sky`:
 
 | Case | First request | Next requests |
 |---|---|---|
