@@ -184,7 +184,7 @@ itself ships for MinGW. We build the backend ourselves:
   - `src/SkBackend/src/media/WBackendUniversal.cpp`, `getTypeQuery`: map `"web"` to `TypeWeb`.
 - **`src/SkGui/src/kernel/WApplication.cpp`:** `AA_ShareOpenGLContexts` on Linux.
 - **`src/3rdparty/qtwebview2/`:** the MinGW backend, in `Sky.pro` `SUBDIRS` for `win32-g++` on
-  Qt 6.
+  Qt 6, tools build included since the tools deploy ships it.
 - **`deploy.sh`:**
   - the MinGW branch also copies the QtWebView QML module, `Qt6WebView.dll`,
     `Qt6WebViewQuick.dll`, our `webview/qtwebview_webview2.dll` and `WebView2Loader.dll`;
