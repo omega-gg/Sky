@@ -205,6 +205,15 @@ itself ships for MinGW. We build the backend ourselves:
   registered on `TypeWeb`, like `WLoaderBarcode`. QML doesn't see it.
 - **`test/sky-subtitle.sky`** tests it through a real backend (see Learnings).
 
+**Apps:** MotionBox, MotionMonkey and tevolution register it the same way. Their `deploy.sh`
+ships the WebView like Sky-runtime's, and `configure.sh` copies the MinGW backend after SSL.
+
+**clientVBML** is a console app, it loads web backends such as OpenSubtitles:
+- on Qt 6 it starts with `WApplication::create`, since the view needs a gui application, and
+  drops `SK_NO_QML` so `WControllerDeclarative` creates the engine;
+- its deploy adds the Gui, Widgets and Quick runtime, the platform plugin and the WebView;
+- on Linux it needs a display, or `QT_QPA_PLATFORM=offscreen`.
+
 ## Verification (one targeted check at a time)
 1. **Test first:** build the MinGW WebView2 backend, then run a throwaway QML file in the
    scratchpad with the component above on an Anubis URL. This validates:
