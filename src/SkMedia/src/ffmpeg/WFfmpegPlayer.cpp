@@ -84,10 +84,9 @@ static const int FFMPEGPLAYER_FRAMES = 3;
 static const int FFMPEGPLAYER_DROP_LATE  = 2;
 static const int FFMPEGPLAYER_DROP_COUNT = 5;
 
-// NOTE: The audio device holds 300 milliseconds, filled every 10: more than a start, a suspend or
-//       a resume of the sink takes on Android. The clock follows the audio once they drift apart
-//       by more than 20 milliseconds.
-static const int FFMPEGPLAYER_AUDIO_BUFFER = 300;
+// NOTE: The audio device holds 100 milliseconds, filled every 10. The clock follows the audio
+//       once they drift apart by more than 20 milliseconds.
+static const int FFMPEGPLAYER_AUDIO_BUFFER = 100;
 static const int FFMPEGPLAYER_AUDIO_TICK   =  10;
 static const int FFMPEGPLAYER_AUDIO_DRIFT  =  20;
 
@@ -599,7 +598,11 @@ void WFfmpegAudio::tick()
 
         locker.unlock();
 
+        // NOTE Android: Stopping the sink resets the route of its low latency output, the sound
+        //               cracks. It stays open instead and plays silence once it ran dry.
+#ifndef Q_OS_ANDROID
         if (io) sink.suspend();
+#endif
 
         return;
     }
@@ -883,11 +886,14 @@ void WFfmpegAudio::clear()
 
     applySpeed();
 
+    // NOTE Android: The sink stays open (tick).
+#ifndef Q_OS_ANDROID
     if (io == NULL) return;
 
     sink.reset();
 
     io = NULL;
+#endif
 }
 
 // NOTE: At 1x the samples go straight to the device.
