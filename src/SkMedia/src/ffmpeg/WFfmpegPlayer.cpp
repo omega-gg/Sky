@@ -624,6 +624,7 @@ void WFfmpegAudio::tick()
     {
          io = sink.start();
     }
+    else if (sink.state() == QAudio::SuspendedState) sink.resume();
 
     if (volume != percent)
     {
@@ -654,14 +655,12 @@ void WFfmpegAudio::tick()
         free -= count;
     }
 
-    // NOTE: The sink resumes once filled: its state changes can block for 200 milliseconds.
-    if (sink.state() == QAudio::SuspendedState) sink.resume();
-
     int buffered = sink.bufferSize() - sink.bytesFree() + pending.size() - offset;
 
     locker.relock();
 
-    if (d->serialAudio != d->serial || d->audio == false) return;
+    // NOTE: A starving playback keeps its clock stopped until it resumes.
+    if (d->serialAudio != d->serial || d->audio == false || d->starving) return;
 
     if (draining && buffered == 0)
     {
@@ -2400,12 +2399,21 @@ void WFfmpegPlayerPrivate::applyEnd()
     post(WFfmpegPlayer::EventEndReached);
 }
 
-// NOTE: A starving playback resumes once each of its queues is ready.
+// NOTE: A starving playback resumes once each input is ready, with one of its queues ready: a
+//       stream an input holds little of, as a cover, does not hold the others.
 bool WFfmpegPlayerPrivate::isReady() const
 {
-    return (codecVideo == NULL || isReady(queueVideo))
-           &&
-           (audio == false || isReady(queueAudio));
+    foreach (WFfmpegInput * input, inputs)
+    {
+        bool video = (input->indexVideo != -1);
+        bool audio = (input->indexAudio != -1 && this->audio);
+
+        if ((video && isReady(queueVideo)) || (audio && isReady(queueAudio))) continue;
+
+        if (video || audio) return false;
+    }
+
+    return true;
 }
 
 // NOTE: Returns false once the image reaches its end.

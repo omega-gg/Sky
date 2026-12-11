@@ -423,7 +423,12 @@ void WDeclarativePlayer::updateFrame()
 #if defined(SK_NO_BACKENDFFMPEG) == false && defined(SK_SOFTWARE) == false
     QQuickWindow * view = window();
 
-    if (view) d->swapPeriod.storeRelaxed(qint64(1000000000 / view->screen()->refreshRate()));
+    QScreen * screen = (view) ? view->screen() : NULL;
+
+    if (screen && screen->refreshRate() > 0)
+    {
+        d->swapPeriod.storeRelaxed(qint64(1000000000 / screen->refreshRate()));
+    }
 
     qint64 time = QDeadlineTimer::current(Qt::PreciseTimer).deadlineNSecs();
 
