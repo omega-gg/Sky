@@ -76,9 +76,10 @@ static const int FFMPEGPLAYER_MAX_WIDTH  = 5760;
 static const int FFMPEGPLAYER_MAX_HEIGHT = 3240;
 
 // NOTE: An input reads up to 4 seconds of packets ahead, and a playback that waits for packets
-//       goes on with one second of them.
+//       goes on with one second of them, or 100 packets for a source without their duration.
 static const int FFMPEGPLAYER_QUEUE_MAXIMUM = 4000;
 static const int FFMPEGPLAYER_QUEUE_READY   = 1000;
+static const int FFMPEGPLAYER_QUEUE_PACKETS =  100;
 
 // NOTE: Decoding toward a seek, we skip the frames nothing refers to until this close to it.
 static const int FFMPEGPLAYER_SKIP = 500;
@@ -594,8 +595,11 @@ void WFfmpegAudio::tick()
         locker.relock();
     }
 
-    // NOTE: After a seek the audio waits for the frame of the video, so both start together.
-    if (active == false || d->playing == false || (d->codecVideo && d->seekVideo != -1))
+    // NOTE: After a seek the audio waits for the frame of the video, so both start together. A
+    //       starving queue holds the playback until each queue is ready (isReady).
+    if (active == false || d->playing == false || d->starving
+        ||
+        (d->codecVideo && d->seekVideo != -1))
     {
         // NOTE: The audio is over, the packets left are dropped.
         if (active == false)
@@ -767,9 +771,12 @@ bool WFfmpegAudio::decode()
         {
             if (queue.eof == false)
             {
-                if (d->starving == NULL)
+                if (d->starving == false)
                 {
-                    d->starving = &queue;
+                    d->starving = true;
+
+                    // NOTE: The clock starts over once the queue is ready.
+                    d->clockValid = false;
 
                     d->post(WFfmpegPlayer::EventBuffering, 0);
                 }
@@ -1031,7 +1038,7 @@ void WFfmpegPlayerPrivate::init()
 
     serialEnd = -1;
 
-    starving = NULL;
+    starving = false;
 
     serial      = 0;
     serialVideo = 0;
@@ -1239,7 +1246,7 @@ void WFfmpegPlayerPrivate::clear()
 
     serialEnd = -1;
 
-    starving = NULL;
+    starving = false;
 
     serial      = 0;
     serialVideo = 0;
@@ -1387,9 +1394,9 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
             if (video) queueVideo.eof = true;
             if (audio) queueAudio.eof = true;
 
-            if (starving && starving->eof)
+            if (starving && isReady())
             {
-                starving = NULL;
+                starving = false;
 
                 post(WFfmpegPlayer::EventBuffering, 100);
             }
@@ -1439,9 +1446,9 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
 
             queue->duration += item.duration;
 
-            if (starving == queue && queue->duration >= FFMPEGPLAYER_QUEUE_READY)
+            if (starving && isReady())
             {
-                starving = NULL;
+                starving = false;
 
                 post(WFfmpegPlayer::EventBuffering, 100);
             }
@@ -1724,7 +1731,7 @@ void WFfmpegPlayerPrivate::runVideo()
         {
             step = false;
         }
-        else if (playing == false)
+        else if (playing == false || starving)
         {
             condition.wait(&mutex);
 
@@ -2201,9 +2208,12 @@ AVFrame * WFfmpegPlayerPrivate::decodeFrame()
                &&
                serialVideo == serial)
         {
-            if (playing && starving == NULL)
+            if (playing && starving == false)
             {
-                starving = &queueVideo;
+                starving = true;
+
+                // NOTE: The clock starts over once the queue is ready.
+                clockValid = false;
 
                 post(WFfmpegPlayer::EventBuffering, 0);
             }
@@ -2390,6 +2400,14 @@ void WFfmpegPlayerPrivate::applyEnd()
     post(WFfmpegPlayer::EventEndReached);
 }
 
+// NOTE: A starving playback resumes once each of its queues is ready.
+bool WFfmpegPlayerPrivate::isReady() const
+{
+    return (codecVideo == NULL || isReady(queueVideo))
+           &&
+           (audio == false || isReady(queueAudio));
+}
+
 // NOTE: Returns false once the image reaches its end.
 bool WFfmpegPlayerPrivate::holdImage()
 {
@@ -2563,6 +2581,17 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
 //-------------------------------------------------------------------------------------------------
 // Private static functions
+//-------------------------------------------------------------------------------------------------
+
+// NOTE: A queue is ready once it holds a second, or 100 packets without their duration, or
+//       reached its end.
+/* static */ bool WFfmpegPlayerPrivate::isReady(const WFfmpegQueue & queue)
+{
+    return (queue.eof || queue.duration >= FFMPEGPLAYER_QUEUE_READY
+            ||
+            queue.packets.count() >= FFMPEGPLAYER_QUEUE_PACKETS);
+}
+
 //-------------------------------------------------------------------------------------------------
 
 /* static */ int WFfmpegPlayerPrivate::interrupt(void * data)

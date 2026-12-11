@@ -191,6 +191,8 @@ public: // Functions
 
     void applyEnd();
 
+    bool isReady() const;
+
     bool holdImage();
 
     void applyAudio();
@@ -206,6 +208,8 @@ public: // Functions
     qint64 getWait(int time, qint64 * slot) const;
 
 public: // Static functions
+    static bool isReady(const WFfmpegQueue & queue);
+
     static int interrupt(void * data);
 
     static AVDictionary * getOptions(const QByteArray & proxy, const QByteArray & header);
@@ -286,7 +290,8 @@ public: // Variables
     // NOTE: The serial whose video reached its end, -1 otherwise.
     int serialEnd;
 
-    WFfmpegQueue * starving;
+    // NOTE: A queue ran dry, the playback holds until each queue is ready (isReady).
+    bool starving;
 
     int serial;
     int serialVideo;
