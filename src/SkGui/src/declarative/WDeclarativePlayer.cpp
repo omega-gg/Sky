@@ -36,6 +36,7 @@
 #endif
 #if defined(SK_NO_BACKENDFFMPEG) == false && defined(SK_SOFTWARE) == false
 #include <QDeadlineTimer>
+#include <QScreen>
 #endif
 
 // Sk includes
@@ -46,11 +47,9 @@
 //-------------------------------------------------------------------------------------------------
 // Static variables
 
-// NOTE: A swap period goes from 4 to 50 milliseconds (250 to 20 Hz). Without a regular swap for
-//       100 milliseconds the period starts over (in nanoseconds).
-static const qint64 PLAYER_SWAP_MINIMUM =   4000000;
-static const qint64 PLAYER_SWAP_MAXIMUM =  50000000;
-static const qint64 PLAYER_SWAP_RESET   = 100000000;
+// NOTE: Without a regular swap for 100 milliseconds the swap time starts over, without a frame
+//       the window stops rendering each refresh (in nanoseconds).
+static const qint64 PLAYER_SWAP_RESET = 100000000;
 
 #endif
 
@@ -132,10 +131,6 @@ void WDeclarativePlayerPrivate::init()
 
 #ifdef QT_NEW
     frameUpdate = false;
-#endif
-
-#if defined(SK_NO_BACKENDFFMPEG) == false && defined(SK_SOFTWARE) == false
-    swapLast = 0;
 #endif
 
 #ifdef QT_4
@@ -256,36 +251,40 @@ void WDeclarativePlayerPrivate::onFillMode()
 
 #if defined(SK_NO_BACKENDFFMPEG) == false && defined(SK_SOFTWARE) == false
 
-// NOTE: A swap a whole number of periods after the previous one is regular: it sets the swap
-//       time and refines the period. A swap after an idle window is off the refresh, we skip it.
+// NOTE: Frames slower than the refresh leave refreshes without a render, the item fills them: the
+//       window renders each refresh, so its swaps follow the refresh and a frame lands on the swap
+//       it's timed for. The swap time follows the swaps by an eighth of their error, so their
+//       jitter averages out. After an idle window it starts over. The period is the screen's
+//       refresh (updateFrame).
 void WDeclarativePlayerPrivate::onSwapped()
 {
-    qint64 time = QDeadlineTimer::current(Qt::PreciseTimer).deadlineNSecs();
-
-    qint64 delta = time - swapLast;
-
-    swapLast = time;
-
     qint64 period = swapPeriod.loadRelaxed();
 
-    if (period == 0 || time - swapTime.loadRelaxed() > PLAYER_SWAP_RESET)
+    if (period == 0) return;
+
+    qint64 time = QDeadlineTimer::current(Qt::PreciseTimer).deadlineNSecs();
+
+    if (time - frameTime.loadRelaxed() < PLAYER_SWAP_RESET
+        &&
+        frameInterval.loadRelaxed() > period * 3 / 2)
     {
-        if (delta < PLAYER_SWAP_MINIMUM || delta > PLAYER_SWAP_MAXIMUM) return;
+        Q_Q(WDeclarativePlayer);
 
-        swapTime  .storeRelaxed(time);
-        swapPeriod.storeRelaxed(delta);
+        QQuickWindow * window = q->window();
 
-        return;
+        if (window) window->update();
     }
 
-    qint64 count = (delta + period / 2) / period;
+    qint64 delta = time - swapTime.loadRelaxed();
 
-    qint64 error = delta - count * period;
+    if (delta <= PLAYER_SWAP_RESET)
+    {
+        qint64 error = (delta + period / 2) % period - period / 2;
 
-    if (count < 1 || qAbs(error) > period / 8) return;
+        time -= error - error / 8;
+    }
 
-    swapTime  .storeRelaxed(time);
-    swapPeriod.storeRelaxed(period + error / (count * 16));
+    swapTime.storeRelaxed(time);
 }
 
 #endif
@@ -422,6 +421,17 @@ void WDeclarativePlayer::updateFrame()
     Q_D(WDeclarativePlayer);
 
 #if defined(SK_NO_BACKENDFFMPEG) == false && defined(SK_SOFTWARE) == false
+    QQuickWindow * view = window();
+
+    if (view) d->swapPeriod.storeRelaxed(qint64(1000000000 / view->screen()->refreshRate()));
+
+    qint64 time = QDeadlineTimer::current(Qt::PreciseTimer).deadlineNSecs();
+
+    qint64 interval = qMin(time - d->frameTime.loadRelaxed(), PLAYER_SWAP_RESET);
+
+    d->frameInterval.storeRelaxed((d->frameInterval.loadRelaxed() * 7 + interval) / 8);
+    d->frameTime    .storeRelaxed(time);
+
     d->frame.swapTime   = d->swapTime  .loadRelaxed();
     d->frame.swapPeriod = d->swapPeriod.loadRelaxed();
 #endif
@@ -782,8 +792,10 @@ void WDeclarativePlayer::updateFrame()
 
     Q_D(WDeclarativePlayer);
 
-    d->swapTime  .storeRelaxed(0);
-    d->swapPeriod.storeRelaxed(0);
+    d->swapTime     .storeRelaxed(0);
+    d->swapPeriod   .storeRelaxed(0);
+    d->frameTime    .storeRelaxed(0);
+    d->frameInterval.storeRelaxed(0);
 
     QQuickWindow * window = value.window;
 
