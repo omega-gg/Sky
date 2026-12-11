@@ -115,6 +115,11 @@ static const AVRational FFMPEGPLAYER_MSEC = { 1, 1000 };
 // NOTE: The chunk a source in memory is read with.
 static const int FFMPEGPLAYER_CACHE = 65536;
 
+#ifdef Q_OS_LINUX
+// NOTE: FFmpeg's own io_open, which openIo calls.
+static int (*ioOpen)(AVFormatContext *, AVIOContext **, const char *, int, AVDictionary **) = NULL;
+#endif
+
 // NOTE: During playback the time goes out every 250 milliseconds, as VLC's: what shows it does
 //       not need every frame.
 static const int FFMPEGPLAYER_TIME = 250;
@@ -1927,6 +1932,14 @@ bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
     input->format->interrupt_callback.callback = interrupt;
     input->format->interrupt_callback.opaque   = this;
 
+#ifdef Q_OS_LINUX
+    // NOTE: A demuxer opens its own sources, as HLS segments, with a few of our options only
+    //       (ffio_copy_url_options): openIo adds the certificates.
+    if (ioOpen == NULL) ioOpen = input->format->io_open;
+
+    input->format->io_open = openIo;
+#endif
+
     mutex.lock();
 
     QByteArray proxy = this->proxy.toUtf8();
@@ -2588,11 +2601,9 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
 #ifdef Q_OS_LINUX
     // NOTE: FFmpeg verifies the certificates, mbedTLS takes the system's ones in a file.
-    static const QByteArray certificates = getCertificates();
-
-    if (certificates.isEmpty() == false)
+    if (certificates().isEmpty() == false)
     {
-        av_dict_set(&options, "ca_file", certificates.constData(), 0);
+        av_dict_set(&options, "ca_file", certificates().constData(), 0);
     }
 #endif
 
@@ -2826,6 +2837,26 @@ WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder, AVBufferRef ** devic
 
     return QByteArray();
 #endif
+}
+
+// NOTE: The certificates file, gathered once for every source.
+/* static */ const QByteArray & WFfmpegPlayerPrivate::certificates()
+{
+    static const QByteArray certificates = getCertificates();
+
+    return certificates;
+}
+
+/* static */ int WFfmpegPlayerPrivate::openIo(AVFormatContext * format, AVIOContext ** io,
+                                              const char * url, int flags,
+                                              AVDictionary ** options)
+{
+    if (options && certificates().isEmpty() == false)
+    {
+        av_dict_set(options, "ca_file", certificates().constData(), AV_DICT_DONT_OVERWRITE);
+    }
+
+    return ioOpen(format, io, url, flags, options);
 }
 
 #endif

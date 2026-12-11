@@ -235,6 +235,11 @@ public: // Static functions
 
 #ifdef Q_OS_LINUX
     static QByteArray getCertificates();
+
+    static const QByteArray & certificates();
+
+    static int openIo(AVFormatContext * format, AVIOContext ** io, const char * url, int flags,
+                      AVDictionary ** options);
 #endif
 
 public: // Variables
