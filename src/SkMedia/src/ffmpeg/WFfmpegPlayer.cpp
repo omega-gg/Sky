@@ -90,9 +90,10 @@ static const int FFMPEGPLAYER_FRAMES = 3;
 static const int FFMPEGPLAYER_DROP_LATE  = 2;
 static const int FFMPEGPLAYER_DROP_COUNT = 5;
 
-// NOTE: The audio device holds 100 milliseconds, filled every 10. The clock follows the audio
-//       once they drift apart by more than 20 milliseconds.
-static const int FFMPEGPLAYER_AUDIO_BUFFER = 100;
+// NOTE: The audio device holds 300 milliseconds, filled every 10: more than a start, a suspend or
+//       a resume of the sink takes on Android. The clock follows the audio once they drift apart
+//       by more than 20 milliseconds.
+static const int FFMPEGPLAYER_AUDIO_BUFFER = 300;
 static const int FFMPEGPLAYER_AUDIO_TICK   =  10;
 static const int FFMPEGPLAYER_AUDIO_DRIFT  =  20;
 
@@ -619,7 +620,6 @@ void WFfmpegAudio::tick()
     {
          io = sink.start();
     }
-    else if (sink.state() == QAudio::SuspendedState) sink.resume();
 
     if (volume != percent)
     {
@@ -649,6 +649,9 @@ void WFfmpegAudio::tick()
 
         free -= count;
     }
+
+    // NOTE: The sink resumes once filled: its state changes can block for 200 milliseconds.
+    if (sink.state() == QAudio::SuspendedState) sink.resume();
 
     int buffered = sink.bufferSize() - sink.bytesFree() + pending.size() - offset;
 
