@@ -13,7 +13,7 @@ Qt4_version="4.8.7"
 Qt5_version="5.15.2"
 Qt6_version="6.10.1"
 
-FFmpeg_version="9.0.2"
+FFmpeg_version="9.0.2-2"
 
 VLC3_version="3.0.24"
 VLC4_version="4.0.0"

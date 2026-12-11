@@ -237,15 +237,6 @@ public: // Static functions
     static bool createDevice(const AVCodec * decoder, AVBufferRef ** device);
 #endif
 
-#ifdef Q_OS_LINUX
-    static QByteArray getCertificates();
-
-    static const QByteArray & certificates();
-
-    static int openIo(AVFormatContext * format, AVIOContext ** io, const char * url, int flags,
-                      AVDictionary ** options);
-#endif
-
 public: // Variables
     WAbstractBackend * backend;
 

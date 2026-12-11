@@ -40,13 +40,6 @@
 #ifdef Q_OS_ANDROID
 #include <QJniEnvironment>
 #endif
-#ifdef Q_OS_LINUX
-#include <QFile>
-#endif
-#ifdef Q_OS_ANDROID
-#include <QDir>
-#include <QStandardPaths>
-#endif
 
 // Sk includes
 #include <WControllerFile>
@@ -116,11 +109,6 @@ static const AVRational FFMPEGPLAYER_MSEC = { 1, 1000 };
 
 // NOTE: The chunk a source in memory is read with.
 static const int FFMPEGPLAYER_CACHE = 65536;
-
-#ifdef Q_OS_LINUX
-// NOTE: FFmpeg's own io_open, which openIo calls.
-static int (*ioOpen)(AVFormatContext *, AVIOContext **, const char *, int, AVDictionary **) = NULL;
-#endif
 
 // NOTE: During playback the time goes out every 250 milliseconds, as VLC's: what shows it does
 //       not need every frame.
@@ -1941,14 +1929,6 @@ bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
     input->format->interrupt_callback.callback = interrupt;
     input->format->interrupt_callback.opaque   = this;
 
-#ifdef Q_OS_LINUX
-    // NOTE: A demuxer opens its own sources as HLS segments with a few of our options only
-    //       (ffio_copy_url_options): openIo adds the certificates.
-    if (ioOpen == NULL) ioOpen = input->format->io_open;
-
-    input->format->io_open = openIo;
-#endif
-
     mutex.lock();
 
     QByteArray proxy = this->proxy.toUtf8();
@@ -2639,14 +2619,6 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
         av_dict_set(&options, "headers", header.constData(), 0);
     }
 
-#ifdef Q_OS_LINUX
-    // NOTE: FFmpeg verifies the certificates, mbedTLS takes the system's ones in a file.
-    if (certificates().isEmpty() == false)
-    {
-        av_dict_set(&options, "ca_file", certificates().constData(), 0);
-    }
-#endif
-
     return options;
 }
 
@@ -2829,74 +2801,6 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 WFfmpegPlayerPrivate::createDevice(const AVCodec * decoder, AVBufferRef ** device)
 {
     return (applyDevice(decoder, FFMPEGPLAYER_DEVICE, device) != AV_PIX_FMT_NONE);
-}
-
-#endif
-
-#ifdef Q_OS_LINUX
-
-// NOTE: The certificates of the system in one file: the bundle of the distribution on Linux, the
-//       certificates folder on Android, gathered once in the cache.
-/* static */ QByteArray WFfmpegPlayerPrivate::getCertificates()
-{
-#ifdef Q_OS_ANDROID
-    QString path = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-
-    QDir().mkpath(path);
-
-    path.append("/certificates.pem");
-
-    QFile file(path);
-
-    if (file.open(QIODevice::WriteOnly) == false) return QByteArray();
-
-    QDir folder("/system/etc/security/cacerts");
-
-    foreach (const QString & name, folder.entryList(QDir::Files))
-    {
-        QFile certificate(folder.filePath(name));
-
-        if (certificate.open(QIODevice::ReadOnly)) file.write(certificate.readAll());
-    }
-
-    return path.toUtf8();
-#else
-    static const char * paths[] =
-    {
-        "/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Arch
-        "/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL
-        "/etc/ssl/ca-bundle.pem",             // openSUSE
-        "/etc/ssl/cert.pem",                  // Alpine
-        NULL
-    };
-
-    for (int i = 0; paths[i]; i++)
-    {
-        if (QFile::exists(paths[i])) return paths[i];
-    }
-
-    return QByteArray();
-#endif
-}
-
-// NOTE: The certificates file, gathered once for every source.
-/* static */ const QByteArray & WFfmpegPlayerPrivate::certificates()
-{
-    static const QByteArray certificates = getCertificates();
-
-    return certificates;
-}
-
-/* static */ int WFfmpegPlayerPrivate::openIo(AVFormatContext * format, AVIOContext ** io,
-                                              const char * url, int flags,
-                                              AVDictionary ** options)
-{
-    if (options && certificates().isEmpty() == false)
-    {
-        av_dict_set(options, "ca_file", certificates().constData(), AV_DICT_DONT_OVERWRITE);
-    }
-
-    return ioOpen(format, io, url, flags, options);
 }
 
 #endif
