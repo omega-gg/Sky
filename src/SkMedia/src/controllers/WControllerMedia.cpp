@@ -2567,7 +2567,15 @@ const WPrivateMediaSlice * WControllerMediaPrivate::getSlice(WPrivateMediaSource
 QString WControllerMediaPrivate::getDownloadPath(const QString & folder,
                                                  const QString & title) const
 {
-    QString name = WControllerFile::fileNameValid(title);
+    QString name = title;
+
+    // NOTE: A title taken from a file name drops its extension: the download gives its own.
+    if (WControllerPlaylist::urlIsMedia(name))
+    {
+        name = WControllerNetwork::removeFileExtension(name);
+    }
+
+    name = WControllerFile::fileNameValid(name);
 
     if (name.isEmpty()) name = "Track";
 
