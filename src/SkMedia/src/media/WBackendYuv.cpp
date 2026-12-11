@@ -194,6 +194,9 @@ WBackendYuvShader::WBackendYuvShader()
             dataB.create(state, material->textures[1]);
             dataC.create(state, material->textures[2]);
         }
+
+        // NOTE: A frame uploads once, the window renders it again without a copy.
+        material->update = false;
     }
 
     char * data = state.uniformData()->data();
@@ -392,6 +395,9 @@ void WBackendYuvMaterial::updateTextures()
             W_CREATE_TEXTURE(GL_TEXTURE2, ids[2], dataC->width, dataC->height, dataC->bits);
             W_CREATE_TEXTURE(GL_TEXTURE0, ids[0], dataA->width, dataA->height, dataA->bits);
         }
+
+        // NOTE: A frame uploads once, the window renders it again without a copy.
+        update = false;
     }
     else if (ids[0])
     {
