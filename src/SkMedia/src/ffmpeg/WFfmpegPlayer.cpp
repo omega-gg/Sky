@@ -1893,7 +1893,9 @@ bool WFfmpegPlayerPrivate::open(WFfmpegInput * input)
 
         avcodec_parameters_copy(parameters, stream->codecpar);
 
-        if (openVideo(true) == false) return false;
+        // NOTE: A hardware decoder can fail to open, as MediaCodec without the codec on the
+        //       device: we decode in software.
+        if (openVideo(true) == false && openVideo(false) == false) return false;
 
         input->indexVideo = indexVideo;
     }
