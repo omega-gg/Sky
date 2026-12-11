@@ -75,8 +75,8 @@ extern "C"
 static const int FFMPEGPLAYER_MAX_WIDTH  = 5760;
 static const int FFMPEGPLAYER_MAX_HEIGHT = 3240;
 
-// NOTE: An input reads up to 4 seconds of packets ahead, and a playback that waits for packets
-//       goes on with one second of them, or 100 packets for a source without their duration.
+// NOTE: An input reads up to 4 seconds of packets ahead. A playback that waits for packets
+//       goes on with one second of them or 100 packets for a source without their duration.
 static const int FFMPEGPLAYER_QUEUE_MAXIMUM = 4000;
 static const int FFMPEGPLAYER_QUEUE_READY   = 1000;
 static const int FFMPEGPLAYER_QUEUE_PACKETS =  100;
@@ -1907,7 +1907,7 @@ bool WFfmpegPlayerPrivate::open(WFfmpegInput * input)
 
         avcodec_parameters_copy(parameters, stream->codecpar);
 
-        // NOTE: A hardware decoder can fail to open, as MediaCodec without the codec on the
+        // NOTE: A hardware decoder can fail to open. Like MediaCodec without the codec on the
         //       device: we decode in software.
         if (openVideo(true) == false && openVideo(false) == false) return false;
 
@@ -1942,7 +1942,7 @@ bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
     input->format->interrupt_callback.opaque   = this;
 
 #ifdef Q_OS_LINUX
-    // NOTE: A demuxer opens its own sources, as HLS segments, with a few of our options only
+    // NOTE: A demuxer opens its own sources as HLS segments with a few of our options only
     //       (ffio_copy_url_options): openIo adds the certificates.
     if (ioOpen == NULL) ioOpen = input->format->io_open;
 
@@ -2399,8 +2399,8 @@ void WFfmpegPlayerPrivate::applyEnd()
     post(WFfmpegPlayer::EventEndReached);
 }
 
-// NOTE: A starving playback resumes once each input is ready, with one of its queues ready: a
-//       stream an input holds little of, as a cover, does not hold the others.
+// NOTE: A starving playback resumes once each input has a queue ready. A stream an input holds
+//       little of (like a cover) does not hold the others.
 bool WFfmpegPlayerPrivate::isReady() const
 {
     foreach (WFfmpegInput * input, inputs)

@@ -82,7 +82,7 @@ public: // Variables
     QAtomicInteger<qint64> swapTime;
     QAtomicInteger<qint64> swapPeriod;
 
-    // NOTE: The last frame update and the average interval between them, in nanoseconds.
+    // NOTE: The last frame update and the average interval between them in nanoseconds.
     QAtomicInteger<qint64> frameTime;
     QAtomicInteger<qint64> frameInterval;
 #endif
