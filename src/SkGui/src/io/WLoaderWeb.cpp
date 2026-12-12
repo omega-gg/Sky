@@ -194,14 +194,26 @@ void WLoaderWebPrivate::load(const QString & url)
             window->setVisible(false);
 
 #ifdef Q_OS_ANDROID
-            // NOTE android: We skip the images, the WebView is called from its own thread.
-            QJniObject webView(reinterpret_cast<jobject> (window->winId()));
+            // NOTE android: The WebView is a foreign child window, Qt keeps its handle in a
+            //               private property. We skip the images, the WebView is called from
+            //               its own thread.
+            QWindow * child = window->findChild<QWindow *>();
 
-            QNativeInterface::QAndroidApplication::runOnAndroidMainThread([webView]()
+            if (child)
             {
-                webView.callObjectMethod("getSettings", "()Landroid/webkit/WebSettings;")
-                       .callMethod<void>("setBlockNetworkImage", "(Z)V", true);
-            });
+                QJniObject webView(reinterpret_cast<jobject>
+                                   (child->property("_q_foreignWinId").value<WId>()));
+
+                if (webView.isValid())
+                {
+                    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([webView]()
+                    {
+                        webView.callObjectMethod("getSettings",
+                                                 "()Landroid/webkit/WebSettings;")
+                               .callMethod<void>("setBlockNetworkImage", "(Z)V", true);
+                    });
+                }
+            }
 #endif
         }
     }
