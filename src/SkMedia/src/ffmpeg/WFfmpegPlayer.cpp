@@ -90,6 +90,11 @@ static const int FFMPEGPLAYER_AUDIO_BUFFER = 100;
 static const int FFMPEGPLAYER_AUDIO_TICK   =  10;
 static const int FFMPEGPLAYER_AUDIO_DRIFT  =  20;
 
+#ifdef Q_OS_ANDROID
+// NOTE: An opening sink plays 50 milliseconds of silence first.
+static const int FFMPEGPLAYER_AUDIO_SILENCE = 50;
+#endif
+
 // NOTE: Without video, the time goes out every 100 milliseconds of audio.
 static const int FFMPEGPLAYER_AUDIO_TIME = 100;
 
@@ -614,6 +619,14 @@ void WFfmpegAudio::tick()
     if (io == NULL)
     {
          io = sink.start();
+
+#ifdef Q_OS_ANDROID
+        // NOTE Android: The low latency output of an opening sink plays loud until its volume
+        //               applies: it starts with silence.
+        QByteArray silence(format.bytesForDuration(FFMPEGPLAYER_AUDIO_SILENCE * 1000), 0);
+
+        if (io) io->write(silence);
+#endif
     }
     else if (sink.state() == QAudio::SuspendedState) sink.resume();
 
