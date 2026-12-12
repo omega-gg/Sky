@@ -1,7 +1,8 @@
-# NOTE MinGW: Qt builds its WebView2 backend with MSVC only. This is Qt 6.10.1's
-#             src/plugins/windows with two edits: qwebview2webview_p.h includes
-#             qwebview2mingw_p.h, and WebErrorStatusToString uses QStringLiteral instead of the
-#             MSVC only L#statusValue.
+# NOTE MinGW: Qt builds its WebView2 backend with MSVC only. This is Qt 6.12.1's
+#             src/plugins/windows with three edits: qwebview2webview_p.h includes
+#             qwebview2mingw_p.h, WebErrorStatusToString uses QStringLiteral instead of the
+#             MSVC only L#statusValue, and initialize skips the qrc scheme registration
+#             (its WebView2EnvironmentOptions.h requires the MSVC only wrl/implements.h).
 
 SK = $$_PRO_FILE_PWD_/../../..
 
