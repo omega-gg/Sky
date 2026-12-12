@@ -13,7 +13,7 @@ external="$PWD/../3rdparty"
 
 Qt4_version="4.8.7"
 Qt5_version="5.15.2"
-Qt6_version="6.10.1"
+Qt6_version="6.12.1"
 
 #--------------------------------------------------------------------------------------------------
 
@@ -28,7 +28,7 @@ WindowsKit="/c/Program Files (x86)/Windows Kits"
 
 #--------------------------------------------------------------------------------------------------
 
-MinGW_version="13.1.0"
+MinGW_version="15.1.0"
 
 jom_version="1.1.4"
 
@@ -48,6 +48,8 @@ SDK_version_minimum="24"
 compiler_win="mingw"
 
 qt="qt6"
+
+mobile="simulator"
 
 #--------------------------------------------------------------------------------------------------
 # Functions
@@ -365,7 +367,12 @@ elif [ $1 = "iOS" ]; then
 
         qtconf=""
     else
-        qtconf="-qtconf $Qt/ios/bin/target_qt.conf"
+        if [ $mobile = "simulator" ]; then
+
+            qtconf="-qtconf $Qt/ios-simulator/bin/target_qt.conf"
+        else
+            qtconf="-qtconf $Qt/ios/bin/target_qt.conf"
+        fi
     fi
 
     $qmake -r -spec $spec "$config" $qtconf ..

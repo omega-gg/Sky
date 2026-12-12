@@ -11,7 +11,7 @@ external="../3rdparty"
 
 Qt4_version="4.8.7"
 Qt5_version="5.15.2"
-Qt6_version="6.10.1"
+Qt6_version="6.12.1"
 
 FFmpeg_version="9.0.2-2"
 
@@ -25,7 +25,7 @@ Boost_version="1.86.0"
 #--------------------------------------------------------------------------------------------------
 # Windows
 
-MinGW_version="13.1.0"
+MinGW_version="15.1.0"
 
 WebView2_version="1.0.4370.26"
 
@@ -142,7 +142,12 @@ elif [ $qt = "qt5" ]; then
 else
     if [ $1 = "iOS" ]; then
 
-        Qt="$external/Qt/$Qt6_version/ios"
+        if [ $mobile = "simulator" ]; then
+
+            Qt="$external/Qt/$Qt6_version/ios-simulator"
+        else
+            Qt="$external/Qt/$Qt6_version/ios"
+        fi
     else
         Qt="$external/Qt/$Qt6_version"
     fi
@@ -337,7 +342,7 @@ else
 
                 if [ $mobile = "simulator" ]; then
 
-                    name="ios-x86_64-simulator"
+                    name="ios-arm64_x86_64-simulator"
                 else
                     name="ios-arm64"
                 fi

@@ -13,11 +13,11 @@ deploy="$PWD/deploy"
 
 Qt4_version="4.8.7"
 Qt5_version="5.15.2"
-Qt6_version="6.10.1"
+Qt6_version="6.12.1"
 
 SSL_versionA="1.0.2u"
 SSL_versionB="1.1.1w"
-SSL_versionC="3.5.3"
+SSL_versionC="3.5.10"
 
 FFmpeg_version="9.0.2-2"
 
@@ -29,7 +29,7 @@ libtorrent_version="2.1.2"
 #--------------------------------------------------------------------------------------------------
 # Windows
 
-MinGW_version="13.1.0"
+MinGW_version="15.1.0"
 
 #--------------------------------------------------------------------------------------------------
 # environment
@@ -39,6 +39,8 @@ compiler_win="mingw"
 player="ffmpeg"
 
 qt="qt6"
+
+mobile="simulator"
 
 #--------------------------------------------------------------------------------------------------
 # Functions
@@ -225,7 +227,12 @@ else
 
     if [ $1 = "iOS" ]; then
 
-        Qt="$Qt/ios"
+        if [ $mobile = "simulator" ]; then
+
+            Qt="$Qt/ios-simulator"
+        else
+            Qt="$Qt/ios"
+        fi
     fi
 
     QtX="Qt6"
