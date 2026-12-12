@@ -539,6 +539,8 @@ void WBackendFfmpegPrivate::createCast(const WChromecastDevice & device)
 
     cast->setVolume(getVolume());
 
+    cast->setSpeed(q->speed());
+
     if (proxyHost.isEmpty() == false) cast->setProxy(proxyHost, proxyPassword);
 
     cast->setSubtitle(subtitle);
@@ -960,6 +962,10 @@ WBackendFfmpeg::WBackendFfmpeg(QObject * parent)
     Q_D(WBackendFfmpeg);
 
     d->player->setSpeed(speed);
+
+#ifndef SK_NO_CHROMECAST
+    if (d->cast) d->cast->setSpeed(speed);
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------

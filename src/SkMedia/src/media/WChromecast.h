@@ -60,6 +60,8 @@ public: // Interface
 
     void setVolume(int percent);
 
+    void setSpeed(qreal speed);
+
     void setOutput(WAbstractBackend::Output output);
 
     void setProxy(const QString & host, const QString & password = QString());

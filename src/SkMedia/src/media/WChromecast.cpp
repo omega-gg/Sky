@@ -214,6 +214,7 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
     transcode = 0;
 
     volume = 1.0;
+    speed  = 1.0;
 
     subtitle = NULL;
 
@@ -436,9 +437,10 @@ void WChromecastPrivate::sendLoad()
         object.insert("activeTrackIds", QJsonArray() << CHROMECAST_TRACK);
     }
 
-    object.insert("media",       item);
-    object.insert("autoplay",    playing);
-    object.insert("currentTime", 0);
+    object.insert("media",        item);
+    object.insert("autoplay",     playing);
+    object.insert("currentTime",  0);
+    object.insert("playbackRate", speed);
 
     send(transport, CHROMECAST_MEDIA, "LOAD", object);
 
@@ -688,7 +690,7 @@ int WChromecastPrivate::getTime() const
 {
     int time = start + qRound(currentTime * 1000);
 
-    if (timerTime.isActive()) time += clock.elapsed();
+    if (timerTime.isActive()) time += qRound(clock.elapsed() * speed);
 
     // NOTE: The start of a stream with B frames is a little before zero.
     return qMax(0, time);
@@ -929,7 +931,7 @@ void WChromecast::pause()
 
     if (d->image)
     {
-        if (d->timerTime.isActive()) d->currentTime += d->clock.elapsed() / 1000.0;
+        if (d->timerTime.isActive()) d->currentTime += d->clock.elapsed() * d->speed / 1000.0;
 
         d->setClock(false);
     }
@@ -957,6 +959,29 @@ void WChromecast::setVolume(int percent)
     d->volume = percent / 100.0;
 
     if (d->media != -1) d->sendVolume();
+}
+
+// NOTE: The time goes on from now at the new speed.
+void WChromecast::setSpeed(qreal speed)
+{
+    Q_D(WChromecast);
+
+    if (d->timerTime.isActive())
+    {
+        d->currentTime += d->clock.elapsed() * d->speed / 1000.0;
+
+        d->clock.restart();
+    }
+
+    d->speed = speed;
+
+    if (d->media == -1) return;
+
+    QJsonObject object;
+
+    object.insert("playbackRate", speed);
+
+    d->sendMedia("SET_PLAYBACK_RATE", object);
 }
 
 // NOTE: A device without a screen plays the audio alone.

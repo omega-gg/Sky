@@ -160,6 +160,7 @@ public: // Variables
     int transcode;
 
     qreal volume;
+    qreal speed;
 
     WBackendSubtitle * subtitle;
 
