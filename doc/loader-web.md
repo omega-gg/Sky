@@ -77,7 +77,9 @@ Rules: efficient, minimal, clean and simple; reuse Sky; faithful to the codebase
   - C++ sets `url` with `setProperty` and calls `run` with `QMetaObject::invokeMethod`;
   - each script carries an id, bumped for every script and every query, so a late result from a
     former script or an aborted query is skipped;
-  - Qt 6.11 adds a public C++ `QWebView`, we move to it with Sky's Qt 6.11 update.
+  - we keep QML over Qt 6.11's public C++ `QWebView`: linking `Qt6WebView` runs its startup
+    hook in every app (Linux loads WebEngine at launch), while the QML view costs nothing until
+    the first `TypeWeb` request, which most runs never make.
 - **Fast after the first page:**
   - the view is a cleared context for one origin: the first request loads the page once, and
     the browser passes the TLS check and runs the challenge;
@@ -138,7 +140,7 @@ Rules: efficient, minimal, clean and simple; reuse Sky; faithful to the codebase
 Qt builds `qtwebview_webview2` only with MSVC: the condition in `configure.cmake` is
 `WIN32 AND MSVC AND WebView2_FOUND`, the same in 6.10, 6.11 and 6.12. The QtWebView QML module
 itself ships for MinGW. We build the backend ourselves:
-- **Sources:** Qt 6.10.1's `Src/qtwebview/src/plugins/windows` (3 files) goes into
+- **Sources:** Qt 6.12.1's `Src/qtwebview/src/plugins/windows` (3 files) goes into
   `Sky/src/3rdparty/qtwebview2/`. `qtwebview2.pro` (`TEMPLATE = lib`, `CONFIG += plugin`,
   `QT += widgets webview-private`) builds it into `Sky/lib/webview`, and the deploy puts it in
   `webview/`, where Qt loads it on first use like any backend. `widgets` is for the headers only,
@@ -147,7 +149,9 @@ itself ships for MinGW. We build the backend ourselves:
   - mingw-w64 has `wrl/client.h` (`ComPtr`) but not `Microsoft::WRL::Callback`, so
     `qwebview2mingw_p.h` adds a ~50-line `Callback` template (an `IUnknown` ref count around a
     lambda), with the uuids and `Q_ASSERT_SUCCEEDED` (see Learnings);
-  - the NOTE in `qtwebview2.pro` lists the two edits to Qt's files.
+  - mingw-w64 has no `wrl/implements.h` either, which `WebView2EnvironmentOptions.h` needs, so
+    the backend skips its `qrc` scheme registration on MinGW;
+  - the NOTE in `qtwebview2.pro` lists the three edits to Qt's files.
 - **WebView2 SDK:** NuGet `Microsoft.Web.WebView2` 1.0.4370.26, through `3rdparty/generate.sh`:
   - the headers go to `Sky/include/WebView2`;
   - `x64/WebView2Loader.dll` goes to `lib` and to the deploy;
