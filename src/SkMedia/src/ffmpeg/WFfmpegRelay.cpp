@@ -870,7 +870,7 @@ bool WFfmpegRelayPrivate::mux(QList<WFfmpegDownloadInput> * inputs, int session,
 
 // NOTE: The video decodes on the platform's 'device' when it takes the codec, as the player's,
 //       otherwise, or without a 'device', in software with 'threads'. Android decodes with
-//       MediaCodec in all cases.
+//       MediaCodec when given a 'device'.
 /* static */ AVCodecContext *
 WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const AVRational & base,
                                  int threads, AVBufferRef ** device)
@@ -886,9 +886,7 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const AVR
         const AVCodec * decoderHardware = WFfmpegPlayerPrivate::getDecoderHardware(id);
 
 #ifdef Q_OS_ANDROID
-        Q_UNUSED(device);
-
-        if (decoderHardware) decoder = decoderHardware;
+        if (decoderHardware && device) decoder = decoderHardware;
 #else
         hardware = (device && WFfmpegPlayerPrivate::createDevice(decoderHardware, device));
 
@@ -914,6 +912,13 @@ WFfmpegRelayPrivate::openDecoder(const AVCodecParameters * parameters, const AVR
     if (avcodec_open2(context, decoder, NULL) >= 0) return context;
 
     avcodec_free_context(&context);
+
+    // NOTE: A hardware decoder can fail to open. Like MediaCodec without the codec on the device:
+    //       we decode in software.
+    if (device && decoder != avcodec_find_decoder(id))
+    {
+        return openDecoder(parameters, base, threads, NULL);
+    }
 
     return NULL;
 }
