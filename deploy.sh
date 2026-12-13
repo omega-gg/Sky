@@ -24,7 +24,7 @@ FFmpeg_version="9.0.2-2"
 VLC3_version="3.0.24"
 VLC4_version="4.0.0"
 
-libtorrent_version="2.1.2"
+libtorrent_version="2.1.3"
 
 #--------------------------------------------------------------------------------------------------
 # Windows
