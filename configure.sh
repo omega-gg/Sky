@@ -432,7 +432,7 @@ if [ $engine = "ffmpeg" ]; then
 
         if [ $mobile = "simulator" ]; then
 
-            slice="ios-x86_64-simulator"
+            slice="ios-arm64-simulator"
         else
             slice="ios-arm64"
         fi
