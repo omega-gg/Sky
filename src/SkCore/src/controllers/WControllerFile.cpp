@@ -44,7 +44,9 @@
 #include <QQmlEngine>
 #include <QQmlContext>
 #endif
-
+#if defined(Q_OS_ANDROID) && defined(QT_6)
+#include <QJniObject>
+#endif
 
 #ifdef Q_OS_ANDROID
 // Android includes
@@ -1639,6 +1641,22 @@ WControllerFileReply * WControllerFile::copyFolders(const QString & path,
 #ifdef QT_4
     // NOTE Qt4: There's no downloads location.
     return QDesktopServices::storageLocation(QDesktopServices::DocumentsLocation);
+#elif defined(Q_OS_ANDROID) && defined(QT_6)
+    // NOTE Qt6/android: We want the public download folder.
+    static const QString path = []()
+    {
+        QJniObject name = QJniObject::getStaticObjectField<jstring>("android/os/Environment",
+                                                                    "DIRECTORY_DOWNLOADS");
+
+        QJniObject file = QJniObject::callStaticObjectMethod("android/os/Environment",
+                                                             "getExternalStoragePublicDirectory",
+                                                             "(Ljava/lang/String;)Ljava/io/File;",
+                                                             name.object<jstring>());
+
+        return file.callObjectMethod("getAbsolutePath", "()Ljava/lang/String;").toString();
+    }();
+
+    return path;
 #else
     return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 #endif
