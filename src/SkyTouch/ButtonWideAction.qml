@@ -47,7 +47,7 @@ ButtonWide
     // Settings
     //---------------------------------------------------------------------------------------------
 
-    itemText.anchors.rightMargin: padding + itemAction.width
+    itemText.anchors.rightMargin: padding + itemAction.width + margins
 
     //---------------------------------------------------------------------------------------------
     // Children
