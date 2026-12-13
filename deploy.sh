@@ -19,7 +19,7 @@ SSL_versionA="1.0.2u"
 SSL_versionB="1.1.1w"
 SSL_versionC="3.5.10"
 
-FFmpeg_version="9.0.2-2"
+FFmpeg_version="9.0.3"
 
 VLC3_version="3.0.24"
 VLC4_version="4.0.0"
