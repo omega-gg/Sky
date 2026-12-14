@@ -26,6 +26,7 @@
 
 // Qt includes
 #include <QThread>
+#include <QTcpServer>
 
 // Sk includes
 #include <WControllerApplication>
@@ -863,7 +864,20 @@ WControllerTorrent::WControllerTorrent() : WController(new WControllerTorrentPri
 {
     Q_D(WControllerTorrent);
 
-    return d->ports.generateId(d->port);
+    int port = d->ports.generateId(d->port);
+
+    QTcpServer server;
+
+    while (server.listen(QHostAddress::LocalHost, port) == false
+           &&
+           server.serverError() == QAbstractSocket::AddressInUseError)
+    {
+        d->ports.removeOne(port);
+
+        port = d->ports.generateId(port + 1);
+    }
+
+    return port;
 }
 
 /* Q_INVOKABLE */ void WControllerTorrent::unregisterPort(int port)
