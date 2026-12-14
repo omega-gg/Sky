@@ -253,9 +253,10 @@ void WDeclarativePlayerPrivate::onFillMode()
 
 // NOTE: Frames slower than the refresh leave refreshes without a render, the item fills them: the
 //       window renders each refresh, so its swaps follow the refresh and a frame lands on the swap
-//       it's timed for. The swap time follows the swaps by an eighth of their error, so their
-//       jitter averages out. After an idle window it starts over. The period is the screen's
-//       refresh (updateFrame).
+//       it's timed for. The update goes through the GUI thread, so an animation syncs on the same
+//       render instead of waiting for an extra one. The swap time follows the swaps by an eighth
+//       of their error, so their jitter averages out. After an idle window it starts over. The
+//       period is the screen's refresh (updateFrame).
 void WDeclarativePlayerPrivate::onSwapped()
 {
     qint64 period = swapPeriod.loadRelaxed();
@@ -272,7 +273,7 @@ void WDeclarativePlayerPrivate::onSwapped()
 
         QQuickWindow * window = q->window();
 
-        if (window) window->update();
+        if (window) QMetaObject::invokeMethod(window, &QQuickWindow::update, Qt::QueuedConnection);
     }
 
     qint64 delta = time - swapTime.loadRelaxed();
