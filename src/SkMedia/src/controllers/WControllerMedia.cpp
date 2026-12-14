@@ -2613,13 +2613,13 @@ QString WControllerMediaPrivate::getDownloadPath(const QString & folder,
 /* static */ void WControllerMediaPrivate::onLog(void * data, int level, const char * format,
                                                  va_list args)
 {
-    if (level > av_log_get_level()) return;
+    if (level > sk_av_log_get_level()) return;
 
     char message[1024];
 
     int prefix = 1;
 
-    av_log_format_line2(data, level, format, args, message, sizeof(message), &prefix);
+    sk_av_log_format_line2(data, level, format, args, message, sizeof(message), &prefix);
 
     QString text = QString("[ffmpeg] %1").arg(QString(message).trimmed());
 
@@ -3424,12 +3424,12 @@ WMediaDownload * WControllerMedia::startDownload(WMediaReply               * rep
 
 /* Q_INVOKABLE static */ void WControllerMedia::startLog()
 {
-    av_log_set_callback(WControllerMediaPrivate::onLog);
+    sk_av_log_set_callback(WControllerMediaPrivate::onLog);
 }
 
 /* Q_INVOKABLE static */ void WControllerMedia::setLogVerbosity(int verbosity)
 {
-    av_log_set_level(verbosity);
+    sk_av_log_set_level(verbosity);
 }
 
 #endif
@@ -3458,7 +3458,7 @@ void WControllerMedia::setLoader(WAbstractLoader * loader)
 
 /* static */ QString WControllerMedia::versionFfmpeg()
 {
-    return av_version_info();
+    return sk_av_version_info();
 }
 
 #elif defined(CONTROLLERMEDIA_VLC)

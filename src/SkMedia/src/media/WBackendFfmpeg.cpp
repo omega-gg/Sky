@@ -59,7 +59,7 @@ WBackendFfmpegPrivate::WBackendFfmpegPrivate(WBackendFfmpeg * p) : WAbstractBack
     delete cast;
 #endif
 
-    sws_freeContext(scale);
+    sk_sws_freeContext(scale);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -130,15 +130,15 @@ void WBackendFfmpegPrivate::convertFrame()
 {
     if (frameReset || frameWidth == -1) return;
 
-    scale = sws_getCachedContext(scale, frameWidth, frameHeight, AV_PIX_FMT_YUV420P,
-                                 frameWidth, frameHeight, AV_PIX_FMT_BGRA, SWS_POINT,
-                                 NULL, NULL, NULL);
+    scale = sk_sws_getCachedContext(scale, frameWidth, frameHeight, AV_PIX_FMT_YUV420P,
+                                    frameWidth, frameHeight, AV_PIX_FMT_BGRA, SWS_POINT,
+                                    NULL, NULL, NULL);
 
     if (scale == NULL) return;
 
-    const int * coefficients = sws_getCoefficients(SWS_CS_ITU709);
+    const int * coefficients = sk_sws_getCoefficients(SWS_CS_ITU709);
 
-    sws_setColorspaceDetails(scale, coefficients, 0, coefficients, 1, 0, 1 << 16, 1 << 16);
+    sk_sws_setColorspaceDetails(scale, coefficients, 0, coefficients, 1, 0, 1 << 16, 1 << 16);
 
     const uchar * planes[3] = { textures[0].bits, textures[1].bits, textures[2].bits };
 
@@ -148,7 +148,7 @@ void WBackendFfmpegPrivate::convertFrame()
 
     int pitch = frameSoftware.bytesPerLine();
 
-    sws_scale(scale, planes, pitches, 0, frameHeight, &bits, &pitch);
+    sk_sws_scale(scale, planes, pitches, 0, frameHeight, &bits, &pitch);
 }
 
 //-------------------------------------------------------------------------------------------------

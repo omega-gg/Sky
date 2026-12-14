@@ -90,9 +90,9 @@ AVIOContext * WFfmpegDownloadPrivate::openIo(const QString & url)
 
     AVIOContext * io = NULL;
 
-    avio_open2(&io, getUrl(url).constData(), AVIO_FLAG_READ, &callback, &options);
+    sk_avio_open2(&io, getUrl(url).constData(), AVIO_FLAG_READ, &callback, &options);
 
-    av_dict_free(&options);
+    sk_av_dict_free(&options);
 
     return io;
 }
@@ -107,9 +107,9 @@ qint64 WFfmpegDownloadPrivate::getTotal()
 
         if (io == NULL) return -1;
 
-        qint64 size = avio_size(io);
+        qint64 size = sk_avio_size(io);
 
-        avio_closep(&io);
+        sk_avio_closep(&io);
 
         if (size <= 0) return -1;
 
@@ -129,7 +129,7 @@ bool WFfmpegDownloadPrivate::copy(const QString & url, const QString & part)
 
     if (io == NULL) return false;
 
-    qint64 size = avio_size(io);
+    qint64 size = sk_avio_size(io);
 
     if (urls.count() == 1 && size > 0) total = size;
 
@@ -143,7 +143,7 @@ bool WFfmpegDownloadPrivate::copy(const QString & url, const QString & part)
 
     while (abort.loadRelaxed() == 0)
     {
-        int result = avio_read(io, data, buffer.size());
+        int result = sk_avio_read(io, data, buffer.size());
 
         if (result < 0)
         {
@@ -172,7 +172,7 @@ bool WFfmpegDownloadPrivate::copy(const QString & url, const QString & part)
 
     done += bytes;
 
-    avio_closep(&io);
+    sk_avio_closep(&io);
 
     if (abort.loadRelaxed()) return false;
 
@@ -244,8 +244,8 @@ bool WFfmpegDownloadPrivate::openInput(QList<WFfmpegDownloadInput> * inputs, con
 
     if (format == NULL) return false;
 
-    int video = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
-    int audio = qMax(-1, av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
+    int video = qMax(-1, sk_av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0));
+    int audio = qMax(-1, sk_av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0));
 
     // NOTE: A cover is a video stream to FFmpeg.
     if (video != -1 && (format->streams[video]->disposition & AV_DISPOSITION_ATTACHED_PIC))
@@ -268,7 +268,7 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
 
     QByteArray name = part.toUtf8();
 
-    if (avformat_alloc_output_context2(&output, NULL, format, name.constData()) < 0)
+    if (sk_avformat_alloc_output_context2(&output, NULL, format, name.constData()) < 0)
     {
         return AVERROR_UNKNOWN;
     }
@@ -288,11 +288,11 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
 
             const AVCodecParameters * parameters = input.format->streams[index]->codecpar;
 
-            AVStream * stream = avformat_new_stream(output, NULL);
+            AVStream * stream = sk_avformat_new_stream(output, NULL);
 
-            if (stream == NULL || avcodec_parameters_copy(stream->codecpar, parameters) < 0)
+            if (stream == NULL || sk_avcodec_parameters_copy(stream->codecpar, parameters) < 0)
             {
-                avformat_free_context(output);
+                sk_avformat_free_context(output);
 
                 return AVERROR_UNKNOWN;
             }
@@ -307,22 +307,22 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
 
     AVIOInterruptCB callback = { interrupt, this };
 
-    int result = avio_open2(&(output->pb), name.constData(), AVIO_FLAG_WRITE, &callback, NULL);
+    int result = sk_avio_open2(&(output->pb), name.constData(), AVIO_FLAG_WRITE, &callback, NULL);
 
     if (result < 0)
     {
-        avformat_free_context(output);
+        sk_avformat_free_context(output);
 
         return result;
     }
 
-    result = avformat_write_header(output, NULL);
+    result = sk_avformat_write_header(output, NULL);
 
     if (result < 0)
     {
-        avio_closep(&(output->pb));
+        sk_avio_closep(&(output->pb));
 
-        avformat_free_context(output);
+        sk_avformat_free_context(output);
 
         return FFMPEGDOWNLOAD_REFUSED;
     }
@@ -354,14 +354,14 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
             setProgress(percent, avio_tell(output->pb));
         }
 
-        av_packet_rescale_ts(packet, source->time_base, stream->time_base);
+        sk_av_packet_rescale_ts(packet, source->time_base, stream->time_base);
 
         packet->stream_index = stream->index;
 
         packet->pos = -1;
 
         // NOTE: This takes the packet over.
-        result = av_interleaved_write_frame(output, packet);
+        result = sk_av_interleaved_write_frame(output, packet);
 
         if (result < 0) break;
 
@@ -374,12 +374,12 @@ int WFfmpegDownloadPrivate::write(QList<WFfmpegDownloadInput> * inputs, const ch
 
     if (result >= 0)
     {
-        result = av_write_trailer(output);
+        result = sk_av_write_trailer(output);
     }
 
-    avio_closep(&(output->pb));
+    sk_avio_closep(&(output->pb));
 
-    avformat_free_context(output);
+    sk_avformat_free_context(output);
 
     return qMin(result, 0);
 }
@@ -435,7 +435,7 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
                                                                 const QByteArray      & header,
                                                                 bool                    remote)
 {
-    AVFormatContext * format = avformat_alloc_context();
+    AVFormatContext * format = sk_avformat_alloc_context();
 
     format->interrupt_callback = callback;
 
@@ -444,15 +444,15 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
     if (remote) options = WFfmpegPlayerPrivate::getOptions(proxy, header);
 
     // NOTE: This frees the context when it fails.
-    int result = avformat_open_input(&format, getUrl(url).constData(), NULL, &options);
+    int result = sk_avformat_open_input(&format, getUrl(url).constData(), NULL, &options);
 
-    av_dict_free(&options);
+    sk_av_dict_free(&options);
 
     if (result < 0) return NULL;
 
-    if (avformat_find_stream_info(format, NULL) >= 0) return format;
+    if (sk_avformat_find_stream_info(format, NULL) >= 0) return format;
 
-    avformat_close_input(&format);
+    sk_avformat_close_input(&format);
 
     return NULL;
 }
@@ -472,9 +472,9 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
     {
         WFfmpegDownloadInput & input = (*inputs)[i];
 
-        av_packet_free(&(input.packet));
+        sk_av_packet_free(&(input.packet));
 
-        avformat_close_input(&(input.format));
+        sk_avformat_close_input(&(input.format));
     }
 }
 
@@ -485,7 +485,7 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 
     while (true)
     {
-        int result = av_read_frame(input->format, packet);
+        int result = sk_av_read_frame(input->format, packet);
 
         if (result < 0)
         {
@@ -501,7 +501,7 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
             return 0;
         }
 
-        av_packet_unref(packet);
+        sk_av_packet_unref(packet);
     }
 }
 
@@ -513,7 +513,7 @@ void WFfmpegDownloadPrivate::setProgress(int percent, qint64 bytes)
 
     input.format = format;
 
-    input.packet = av_packet_alloc();
+    input.packet = sk_av_packet_alloc();
 
     input.video = video;
     input.audio = audio;
@@ -570,8 +570,8 @@ WFfmpegDownloadPrivate::getInput(QList<WFfmpegDownloadInput> * inputs)
 
     if (time == AV_NOPTS_VALUE) return 0;
 
-    return av_rescale_q(time, input.format->streams[packet->stream_index]->time_base,
-                        AV_TIME_BASE_Q);
+    return sk_av_rescale_q(time, input.format->streams[packet->stream_index]->time_base,
+                           AV_TIME_BASE_Q);
 }
 
 //=================================================================================================

@@ -98,16 +98,16 @@ static bool getBuffer(AVFrame * frame, int format, int width, int height)
 {
     if (frame->format == format && frame->width == width && frame->height == height
         &&
-        av_frame_is_writable(frame)) return true;
+        sk_av_frame_is_writable(frame)) return true;
 
-    av_frame_unref(frame);
+    sk_av_frame_unref(frame);
 
     frame->format = format;
 
     frame->width  = width;
     frame->height = height;
 
-    return (av_frame_get_buffer(frame, 0) >= 0);
+    return (sk_av_frame_get_buffer(frame, 0) >= 0);
 }
 
 // NOTE: The format of the frames when the encoder takes it, so they skip the scaler, otherwise its
@@ -116,8 +116,8 @@ static AVPixelFormat getFormat(const AVCodec * encoder, AVPixelFormat format)
 {
     const AVPixelFormat * formats = NULL;
 
-    if (avcodec_get_supported_config(NULL, encoder, AV_CODEC_CONFIG_PIX_FORMAT, 0,
-                                     (const void **) &formats, NULL) < 0 || formats == NULL)
+    if (sk_avcodec_get_supported_config(NULL, encoder, AV_CODEC_CONFIG_PIX_FORMAT, 0,
+                                        (const void **) &formats, NULL) < 0 || formats == NULL)
     {
         return AV_PIX_FMT_YUV420P;
     }
@@ -130,7 +130,7 @@ static AVPixelFormat getFormat(const AVCodec * encoder, AVPixelFormat format)
 
         if (formatMemory == AV_PIX_FMT_NONE
             &&
-            (av_pix_fmt_desc_get(formats[i])->flags & AV_PIX_FMT_FLAG_HWACCEL) == 0)
+            (sk_av_pix_fmt_desc_get(formats[i])->flags & AV_PIX_FMT_FLAG_HWACCEL) == 0)
         {
             formatMemory = formats[i];
         }
@@ -149,14 +149,14 @@ WFfmpegEncoderPrivate::WFfmpegEncoderPrivate(WFfmpegEncoder * p) : WPrivate(p) {
 
 /* virtual */ WFfmpegEncoderPrivate::~WFfmpegEncoderPrivate()
 {
-    avcodec_free_context(&context);
+    sk_avcodec_free_context(&context);
 
-    av_buffer_unref(&device);
+    sk_av_buffer_unref(&device);
 
-    sws_freeContext(scale);
+    sk_sws_freeContext(scale);
 
-    av_frame_free(&frameSoftware);
-    av_frame_free(&frameScaled);
+    sk_av_frame_free(&frameSoftware);
+    sk_av_frame_free(&frameScaled);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -181,8 +181,8 @@ void WFfmpegEncoderPrivate::init()
 
     scale = NULL;
 
-    frameSoftware = av_frame_alloc();
-    frameScaled   = av_frame_alloc();
+    frameSoftware = sk_av_frame_alloc();
+    frameScaled   = sk_av_frame_alloc();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -194,7 +194,7 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
 {
     AVPixelFormat formatHardware = static_cast<AVPixelFormat> (formatDevice);
 
-    AVCodecContext * context = avcodec_alloc_context3(encoder);
+    AVCodecContext * context = sk_avcodec_alloc_context3(encoder);
 
     context->width  = width;
     context->height = height;
@@ -206,7 +206,7 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
     context->color_range = static_cast<AVColorRange> (colorRange);
 
     context->time_base = FFMPEGENCODER_MSEC;
-    context->framerate = av_d2q(frameRate, 1000);
+    context->framerate = sk_av_d2q(frameRate, 1000);
 
     // NOTE: A keyframe every 2 seconds and no B frames, for a live stream.
     context->gop_size     = qRound(frameRate * 2);
@@ -223,7 +223,7 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
     if (formatHardware != AV_PIX_FMT_NONE && getFormat(encoder, formatHardware) == formatHardware)
     {
         // NOTE: The context tells the device and the size, the frames come from the filter.
-        AVBufferRef * frames = av_hwframe_ctx_alloc(device);
+        AVBufferRef * frames = sk_av_hwframe_ctx_alloc(device);
 
         AVHWFramesContext * data = reinterpret_cast<AVHWFramesContext *> (frames->data);
 
@@ -233,11 +233,11 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
         data->width  = width;
         data->height = height;
 
-        if (av_hwframe_ctx_init(frames) < 0)
+        if (sk_av_hwframe_ctx_init(frames) < 0)
         {
-            av_buffer_unref(&frames);
+            sk_av_buffer_unref(&frames);
 
-            avcodec_free_context(&context);
+            sk_avcodec_free_context(&context);
 
             return NULL;
         }
@@ -249,9 +249,9 @@ AVCodecContext * WFfmpegEncoderPrivate::openContext(const AVCodec * encoder, AVB
     }
     else context->pix_fmt = getFormat(encoder, static_cast<AVPixelFormat> (format));
 
-    if (avcodec_open2(context, encoder, NULL) < 0)
+    if (sk_avcodec_open2(context, encoder, NULL) < 0)
     {
-        avcodec_free_context(&context);
+        sk_avcodec_free_context(&context);
 
         return NULL;
     }
@@ -268,11 +268,11 @@ bool WFfmpegEncoderPrivate::openMemory()
 
     qWarning("WFfmpegEncoderPrivate::openMemory: %s takes memory frames.", context->codec->name);
 
-    avcodec_free_context(&(this->context));
+    sk_avcodec_free_context(&(this->context));
 
     this->context = context;
 
-    av_buffer_unref(&device);
+    sk_av_buffer_unref(&device);
 
     graph.clear();
 
@@ -292,7 +292,7 @@ int WFfmpegEncoderPrivate::sendFrame(AVFrame * frame)
     // NOTE: The encoder makes a keyframe of each I frame it gets, the GOP is its own.
     input->pict_type = AV_PICTURE_TYPE_NONE;
 
-    return avcodec_send_frame(context, input);
+    return sk_avcodec_send_frame(context, input);
 }
 
 // NOTE: A memory frame, when the GPU could not decode its stream, goes to the device first: a
@@ -334,7 +334,7 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
 
         if (getBuffer(frameSoftware, frames->sw_format, frame->width, frame->height) == false
             ||
-            av_hwframe_transfer_data(frameSoftware, frame, 0) < 0) return NULL;
+            sk_av_hwframe_transfer_data(frameSoftware, frame, 0) < 0) return NULL;
 
         frame = frameSoftware;
     }
@@ -343,11 +343,11 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
         &&
         frame->width == context->width && frame->height == context->height) return frame;
 
-    SwsContext * contextScale = sws_getCachedContext(scale, frame->width, frame->height,
-                                                     static_cast<AVPixelFormat> (frame->format),
-                                                     context->width, context->height,
-                                                     context->pix_fmt, SWS_BILINEAR, NULL, NULL,
-                                                     NULL);
+    SwsContext * contextScale = sk_sws_getCachedContext(scale, frame->width, frame->height,
+                                                        static_cast<AVPixelFormat> (frame->format),
+                                                        context->width, context->height,
+                                                        context->pix_fmt, SWS_BILINEAR, NULL, NULL,
+                                                        NULL);
 
     // NOTE: The frame stays in its range, as the stream tells. A new context keeps the range of
     //       the previous one.
@@ -355,10 +355,10 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
 
     if (contextScale && contextScale->src_range != range)
     {
-        const int * coefficients = sws_getCoefficients(SWS_CS_DEFAULT);
+        const int * coefficients = sk_sws_getCoefficients(SWS_CS_DEFAULT);
 
-        sws_setColorspaceDetails(contextScale, coefficients, range, coefficients, range, 0,
-                                 1 << 16, 1 << 16);
+        sk_sws_setColorspaceDetails(contextScale, coefficients, range, coefficients, range, 0,
+                                    1 << 16, 1 << 16);
     }
 
     scale = contextScale;
@@ -370,8 +370,8 @@ AVFrame * WFfmpegEncoderPrivate::applyScale(AVFrame * frame)
         return NULL;
     }
 
-    sws_scale(scale, frame->data, frame->linesize, 0, frame->height, frameScaled->data,
-              frameScaled->linesize);
+    sk_sws_scale(scale, frame->data, frame->linesize, 0, frame->height, frameScaled->data,
+                 frameScaled->linesize);
 
     return frameScaled;
 }
@@ -436,7 +436,7 @@ bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parame
 
         const char * name = FFMPEGENCODER_NAMES[i];
 
-        const AVCodec * encoder = avcodec_find_encoder_by_name(name);
+        const AVCodec * encoder = sk_avcodec_find_encoder_by_name(name);
 
         if (encoder == NULL) continue;
 
@@ -448,7 +448,7 @@ bool WFfmpegEncoder::open(AVBufferRef * device, const AVCodecParameters * parame
         {
             qDebug("WFfmpegEncoder::open: Encoding with %s on the GPU.", name);
 
-            d->device = av_buffer_ref(device);
+            d->device = sk_av_buffer_ref(device);
 
             d->filter = filter.toLatin1();
         }
@@ -468,9 +468,9 @@ void WFfmpegEncoder::close()
 {
     Q_D(WFfmpegEncoder);
 
-    avcodec_free_context(&(d->context));
+    sk_avcodec_free_context(&(d->context));
 
-    av_buffer_unref(&(d->device));
+    sk_av_buffer_unref(&(d->device));
 
     d->graph.clear();
 
@@ -478,19 +478,19 @@ void WFfmpegEncoder::close()
 
     d->sent = false;
 
-    sws_freeContext(d->scale);
+    sk_sws_freeContext(d->scale);
 
     d->scale = NULL;
 
-    av_frame_unref(d->frameSoftware);
-    av_frame_unref(d->frameScaled);
+    sk_av_frame_unref(d->frameSoftware);
+    sk_av_frame_unref(d->frameScaled);
 }
 
 int WFfmpegEncoder::send(AVFrame * frame)
 {
     Q_D(WFfmpegEncoder);
 
-    if (frame == NULL) return avcodec_send_frame(d->context, NULL);
+    if (frame == NULL) return sk_avcodec_send_frame(d->context, NULL);
 
     int result = d->sendFrame(frame);
 

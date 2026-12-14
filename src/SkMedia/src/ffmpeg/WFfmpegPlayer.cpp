@@ -134,18 +134,18 @@ static const qint64 FFMPEGPLAYER_SWAP = 100000000;
 //       comes out in 8 with no filter (see applyDepth). Failing that, it makes its own frames.
 static void applyFrames(AVCodecContext * context)
 {
-    if (av_pix_fmt_desc_get(context->sw_pix_fmt)->comp[0].depth <= 8) return;
+    if (sk_av_pix_fmt_desc_get(context->sw_pix_fmt)->comp[0].depth <= 8) return;
 
     AVBufferRef * frames;
 
-    if (avcodec_get_hw_frames_parameters(context, context->hw_device_ctx,
-                                         AV_PIX_FMT_VIDEOTOOLBOX, &frames) < 0) return;
+    if (sk_avcodec_get_hw_frames_parameters(context, context->hw_device_ctx,
+                                            AV_PIX_FMT_VIDEOTOOLBOX, &frames) < 0) return;
 
     reinterpret_cast<AVHWFramesContext *> (frames->data)->sw_format = AV_PIX_FMT_NV12;
 
-    if (av_hwframe_ctx_init(frames) < 0)
+    if (sk_av_hwframe_ctx_init(frames) < 0)
     {
-        av_buffer_unref(&frames);
+        sk_av_buffer_unref(&frames);
 
         return;
     }
@@ -175,7 +175,7 @@ static AVPixelFormat getFormat(AVCodecContext * context, const AVPixelFormat * f
 
     for (const AVPixelFormat * format = formats; *format != AV_PIX_FMT_NONE; format++)
     {
-        const AVPixFmtDescriptor * descriptor = av_pix_fmt_desc_get(*format);
+        const AVPixFmtDescriptor * descriptor = sk_av_pix_fmt_desc_get(*format);
 
         if ((descriptor->flags & AV_PIX_FMT_FLAG_HWACCEL) == 0) return *format;
     }
@@ -223,7 +223,7 @@ static AVPixelFormat getHardware(const AVCodec * decoder, AVHWDeviceType type)
 {
     for (int i = 0; decoder; i++)
     {
-        const AVCodecHWConfig * config = avcodec_get_hw_config(decoder, i);
+        const AVCodecHWConfig * config = sk_avcodec_get_hw_config(decoder, i);
 
         if (config == NULL) break;
 
@@ -246,10 +246,10 @@ static AVPixelFormat applyDevice(const AVCodec * decoder, AVHWDeviceType type,
 
     if (*device && ((AVHWDeviceContext *) (*device)->data)->type != type)
     {
-        av_buffer_unref(device);
+        sk_av_buffer_unref(device);
     }
 
-    if (*device == NULL && av_hwdevice_ctx_create(device, type, NULL, NULL, 0) < 0)
+    if (*device == NULL && sk_av_hwdevice_ctx_create(device, type, NULL, NULL, 0) < 0)
     {
         return AV_PIX_FMT_NONE;
     }
@@ -328,20 +328,20 @@ WFfmpegCache::WFfmpegCache(AVIOContext * source)
 {
     this->source = source;
 
-    uchar * buffer = static_cast<uchar *> (av_malloc(FFMPEGPLAYER_CACHE));
+    uchar * buffer = static_cast<uchar *> (sk_av_malloc(FFMPEGPLAYER_CACHE));
 
-    io = avio_alloc_context(buffer, FFMPEGPLAYER_CACHE, 0, this, read, NULL, seek);
+    io = sk_avio_alloc_context(buffer, FFMPEGPLAYER_CACHE, 0, this, read, NULL, seek);
 
     position = 0;
 }
 
 WFfmpegCache::~WFfmpegCache()
 {
-    av_freep(&(io->buffer));
+    sk_av_freep(&(io->buffer));
 
-    avio_context_free(&io);
+    sk_avio_context_free(&io);
 
-    avio_closep(&source);
+    sk_avio_closep(&source);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -353,7 +353,7 @@ void WFfmpegCache::fill(qint64 end)
 
     while (data.size() < end)
     {
-        int count = avio_read_partial(source, buffer, FFMPEGPLAYER_CACHE);
+        int count = sk_avio_read_partial(source, buffer, FFMPEGPLAYER_CACHE);
 
         if (count <= 0) return;
 
@@ -384,7 +384,7 @@ void WFfmpegCache::fill(qint64 end)
 {
     WFfmpegCache * cache = static_cast<WFfmpegCache *> (opaque);
 
-    if (whence == AVSEEK_SIZE) return avio_size(cache->source);
+    if (whence == AVSEEK_SIZE) return sk_avio_size(cache->source);
 
     whence &= ~AVSEEK_FORCE;
 
@@ -394,7 +394,7 @@ void WFfmpegCache::fill(qint64 end)
     }
     else if (whence == SEEK_END)
     {
-        qint64 size = avio_size(cache->source);
+        qint64 size = sk_avio_size(cache->source);
 
         // NOTE: Without a size we don't read to the end: a radio has none.
         if (size < 0) return size;
@@ -497,13 +497,13 @@ WFfmpegAudio::WFfmpegAudio(WFfmpegPlayerPrivate * d, const QAudioDevice & device
 
     sampleFormat = getSampleFormat(format.sampleFormat());
 
-    av_channel_layout_default(&layout, format.channelCount());
+    sk_av_channel_layout_default(&layout, format.channelCount());
 
     rate  = format.sampleRate();
     bytes = format.bytesPerFrame();
 
-    frame    = av_frame_alloc();
-    filtered = av_frame_alloc();
+    frame    = sk_av_frame_alloc();
+    filtered = sk_av_frame_alloc();
 
     graph     = NULL;
     filterIn  = NULL;
@@ -535,10 +535,10 @@ WFfmpegAudio::~WFfmpegAudio()
 {
     sink.reset();
 
-    avfilter_graph_free(&graph);
+    sk_avfilter_graph_free(&graph);
 
-    av_frame_free(&frame);
-    av_frame_free(&filtered);
+    sk_av_frame_free(&frame);
+    sk_av_frame_free(&filtered);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -718,7 +718,7 @@ bool WFfmpegAudio::decode()
         // NOTE: At another speed the samples come out of atempo.
         if (graph)
         {
-            int result = av_buffersink_get_frame(filterOut, filtered);
+            int result = sk_av_buffersink_get_frame(filterOut, filtered);
 
             if (result >= 0)
             {
@@ -727,7 +727,7 @@ bool WFfmpegAudio::decode()
                 pending = QByteArray(reinterpret_cast<const char *> (filtered->data[0]),
                                      count * bytes);
 
-                av_frame_unref(filtered);
+                sk_av_frame_unref(filtered);
 
                 offset = 0;
 
@@ -741,7 +741,7 @@ bool WFfmpegAudio::decode()
             if (result == AVERROR_EOF) return false;
         }
 
-        int result = avcodec_receive_frame(codec, frame);
+        int result = sk_avcodec_receive_frame(codec, frame);
 
         if (result == 0)
         {
@@ -757,7 +757,7 @@ bool WFfmpegAudio::decode()
 
             flushed = true;
 
-            if (av_buffersrc_add_frame(filterIn, NULL) < 0) return false;
+            if (sk_av_buffersrc_add_frame(filterIn, NULL) < 0) return false;
 
             continue;
         }
@@ -791,7 +791,7 @@ bool WFfmpegAudio::decode()
 
             draining = true;
 
-            avcodec_send_packet(codec, NULL);
+            sk_avcodec_send_packet(codec, NULL);
 
             continue;
         }
@@ -804,9 +804,9 @@ bool WFfmpegAudio::decode()
 
         locker.unlock();
 
-        if (item.serial == d->serialAudio) avcodec_send_packet(codec, item.packet);
+        if (item.serial == d->serialAudio) sk_avcodec_send_packet(codec, item.packet);
 
-        av_packet_free(&item.packet);
+        sk_av_packet_free(&item.packet);
     }
 }
 
@@ -814,18 +814,18 @@ bool WFfmpegAudio::decode()
 //       or to atempo at another speed.
 bool WFfmpegAudio::convert()
 {
-    int count = swr_get_out_samples(d->resample, frame->nb_samples);
+    int count = sk_swr_get_out_samples(d->resample, frame->nb_samples);
 
     QByteArray data(count * bytes, Qt::Uninitialized);
 
     uint8_t * buffer = reinterpret_cast<uint8_t *> (data.data());
 
-    count = swr_convert(d->resample, &buffer, count,
-                        const_cast<const uint8_t **> (frame->extended_data), frame->nb_samples);
+    count = sk_swr_convert(d->resample, &buffer, count,
+                           const_cast<const uint8_t **> (frame->extended_data), frame->nb_samples);
 
     int start = d->getTime(d->baseAudio, frame->best_effort_timestamp);
 
-    av_frame_unref(frame);
+    sk_av_frame_unref(frame);
 
     if (count <= 0) return false;
 
@@ -864,30 +864,30 @@ bool WFfmpegAudio::convert()
 
     if (base == -1) base = start;
 
-    AVFrame * input = av_frame_alloc();
+    AVFrame * input = sk_av_frame_alloc();
 
     input->format      = sampleFormat;
     input->sample_rate = rate;
     input->nb_samples  = count;
 
-    av_channel_layout_copy(&(input->ch_layout), &layout);
+    sk_av_channel_layout_copy(&(input->ch_layout), &layout);
 
-    av_frame_get_buffer(input, 0);
+    sk_av_frame_get_buffer(input, 0);
 
     memcpy(input->data[0], data.constData() + skip * bytes, count * bytes);
 
-    int result = av_buffersrc_add_frame(filterIn, input);
+    int result = sk_av_buffersrc_add_frame(filterIn, input);
 
-    av_frame_free(&input);
+    sk_av_frame_free(&input);
 
     return (result >= 0);
 }
 
 void WFfmpegAudio::clear()
 {
-    avcodec_flush_buffers(d->codecAudio);
+    sk_avcodec_flush_buffers(d->codecAudio);
 
-    swr_init(d->resample);
+    sk_swr_init(d->resample);
 
     pending.clear();
 
@@ -912,7 +912,7 @@ void WFfmpegAudio::clear()
 // NOTE: At 1x the samples go straight to the device.
 void WFfmpegAudio::applySpeed()
 {
-    avfilter_graph_free(&graph);
+    sk_avfilter_graph_free(&graph);
 
     base    = -1;
     samples = 0;
@@ -927,11 +927,11 @@ void WFfmpegAudio::createGraph()
 {
     char name[64];
 
-    av_channel_layout_describe(&layout, name, sizeof(name));
+    sk_av_channel_layout_describe(&layout, name, sizeof(name));
 
     QByteArray arguments = QString("sample_rate=%1:sample_fmt=%2:channel_layout=%3:"
                                    "time_base=1/%1").arg(rate)
-                                                    .arg(av_get_sample_fmt_name(sampleFormat))
+                                                    .arg(sk_av_get_sample_fmt_name(sampleFormat))
                                                     .arg(name).toLatin1();
 
     QString filters;
@@ -947,39 +947,39 @@ void WFfmpegAudio::createGraph()
 
     filters.append("atempo=" + QString::number(tempo, 'f', 6));
 
-    graph = avfilter_graph_alloc();
+    graph = sk_avfilter_graph_alloc();
 
-    AVFilterInOut * inputs  = avfilter_inout_alloc();
-    AVFilterInOut * outputs = avfilter_inout_alloc();
+    AVFilterInOut * inputs  = sk_avfilter_inout_alloc();
+    AVFilterInOut * outputs = sk_avfilter_inout_alloc();
 
-    if (avfilter_graph_create_filter(&filterIn, avfilter_get_by_name("abuffer"), "in",
-                                     arguments.constData(), NULL, graph) >= 0
+    if (sk_avfilter_graph_create_filter(&filterIn, sk_avfilter_get_by_name("abuffer"), "in",
+                                        arguments.constData(), NULL, graph) >= 0
         &&
-        avfilter_graph_create_filter(&filterOut, avfilter_get_by_name("abuffersink"), "out",
-                                     NULL, NULL, graph) >= 0)
+        sk_avfilter_graph_create_filter(&filterOut, sk_avfilter_get_by_name("abuffersink"), "out",
+                                        NULL, NULL, graph) >= 0)
     {
-        outputs->name       = av_strdup("in");
+        outputs->name       = sk_av_strdup("in");
         outputs->filter_ctx = filterIn;
 
-        inputs->name       = av_strdup("out");
+        inputs->name       = sk_av_strdup("out");
         inputs->filter_ctx = filterOut;
 
-        if (avfilter_graph_parse_ptr(graph, filters.toLatin1().constData(), &inputs, &outputs,
-                                     NULL) >= 0
+        if (sk_avfilter_graph_parse_ptr(graph, filters.toLatin1().constData(), &inputs, &outputs,
+                                        NULL) >= 0
             &&
-            avfilter_graph_config(graph, NULL) >= 0)
+            sk_avfilter_graph_config(graph, NULL) >= 0)
         {
-            avfilter_inout_free(&inputs);
-            avfilter_inout_free(&outputs);
+            sk_avfilter_inout_free(&inputs);
+            sk_avfilter_inout_free(&outputs);
 
             return;
         }
     }
 
-    avfilter_inout_free(&inputs);
-    avfilter_inout_free(&outputs);
+    sk_avfilter_inout_free(&inputs);
+    sk_avfilter_inout_free(&outputs);
 
-    avfilter_graph_free(&graph);
+    sk_avfilter_graph_free(&graph);
 
     qWarning("WFfmpegAudio::createGraph: Cannot play the audio at this speed.");
 }
@@ -994,11 +994,11 @@ WFfmpegPlayerPrivate::WFfmpegPlayerPrivate(WFfmpegPlayer * p) : WPrivate(p) {}
 {
     clear();
 
-    av_buffer_unref(&device);
+    sk_av_buffer_unref(&device);
 
-    av_frame_free(&frameDecoded);
-    av_frame_free(&frameSoftware);
-    av_frame_free(&frameDepth);
+    sk_av_frame_free(&frameDecoded);
+    sk_av_frame_free(&frameSoftware);
+    sk_av_frame_free(&frameDepth);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1007,7 +1007,7 @@ void WFfmpegPlayerPrivate::init()
 {
 #ifdef Q_OS_ANDROID
     // NOTE: MediaCodec runs through Java, FFmpeg needs its VM once.
-    static bool jni = (av_jni_set_java_vm(QJniEnvironment::javaVM(), NULL) >= 0);
+    static bool jni = (sk_av_jni_set_java_vm(QJniEnvironment::javaVM(), NULL) >= 0);
 
     Q_UNUSED(jni);
 #endif
@@ -1095,9 +1095,9 @@ void WFfmpegPlayerPrivate::init()
 
     accelerated = false;
 
-    frameDecoded  = av_frame_alloc();
-    frameSoftware = av_frame_alloc();
-    frameDepth    = av_frame_alloc();
+    frameDecoded  = sk_av_frame_alloc();
+    frameSoftware = sk_av_frame_alloc();
+    frameDepth    = sk_av_frame_alloc();
 
     graphFrames = NULL;
 
@@ -1215,12 +1215,12 @@ void WFfmpegPlayerPrivate::clear()
 
     clearFrames();
 
-    avcodec_parameters_free(&parameters);
+    sk_avcodec_parameters_free(&parameters);
 
-    avcodec_free_context(&codecVideo);
-    avcodec_free_context(&codecAudio);
+    sk_avcodec_free_context(&codecVideo);
+    sk_avcodec_free_context(&codecAudio);
 
-    sws_freeContext(scale);
+    sk_sws_freeContext(scale);
 
     scale = NULL;
 
@@ -1228,7 +1228,7 @@ void WFfmpegPlayerPrivate::clear()
 
     graphFrames = NULL;
 
-    swr_free(&resample);
+    sk_swr_free(&resample);
 
     foreach (WFfmpegInput * input, inputs)
     {
@@ -1239,9 +1239,9 @@ void WFfmpegPlayerPrivate::clear()
 
     inputs.clear();
 
-    av_frame_unref(frameDecoded);
-    av_frame_unref(frameSoftware);
-    av_frame_unref(frameDepth);
+    sk_av_frame_unref(frameDecoded);
+    sk_av_frame_unref(frameSoftware);
+    sk_av_frame_unref(frameDepth);
 
     opened = 0;
 
@@ -1324,7 +1324,7 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
     bool video = (input->indexVideo != -1);
     bool audio = (input->indexAudio != -1);
 
-    AVPacket * packet = av_packet_alloc();
+    AVPacket * packet = sk_av_packet_alloc();
 
     while (true)
     {
@@ -1376,14 +1376,14 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
 
             qint64 timestamp = getTimestamp(getBase(input->format->streams[index]), msec);
 
-            av_seek_frame(input->format, index, timestamp, AVSEEK_FLAG_BACKWARD);
+            sk_av_seek_frame(input->format, index, timestamp, AVSEEK_FLAG_BACKWARD);
 
             continue;
         }
 
         mutex.unlock();
 
-        int result = av_read_frame(input->format, packet);
+        int result = sk_av_read_frame(input->format, packet);
 
         if (result < 0)
         {
@@ -1426,7 +1426,7 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
         }
         else
         {
-            av_packet_unref(packet);
+            sk_av_packet_unref(packet);
 
             continue;
         }
@@ -1440,13 +1440,14 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
         {
             WFfmpegPacket item;
 
-            item.packet = av_packet_alloc();
+            item.packet = sk_av_packet_alloc();
 
-            av_packet_move_ref(item.packet, packet);
+            sk_av_packet_move_ref(item.packet, packet);
 
             item.serial = serial;
 
-            item.duration = av_rescale(item.packet->duration, (qint64) base.num * 1000, base.den);
+            item.duration = sk_av_rescale(item.packet->duration, (qint64) base.num * 1000,
+                                          base.den);
 
             queue->packets.enqueue(item);
 
@@ -1461,12 +1462,12 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
 
             condition.wakeAll();
         }
-        else av_packet_unref(packet);
+        else sk_av_packet_unref(packet);
 
         mutex.unlock();
     }
 
-    av_packet_free(&packet);
+    sk_av_packet_free(&packet);
 }
 
 // NOTE: Decodes a few frames ahead of the video thread.
@@ -1496,7 +1497,7 @@ void WFfmpegPlayerPrivate::runDecode()
 
         if (abort.loadRelaxed())
         {
-            if (frame) av_frame_unref(frame);
+            if (frame) sk_av_frame_unref(frame);
 
             break;
         }
@@ -1504,7 +1505,7 @@ void WFfmpegPlayerPrivate::runDecode()
         // NOTE: A seek asked meanwhile, we decode toward it.
         if (serialVideo != serial)
         {
-            if (frame) av_frame_unref(frame);
+            if (frame) sk_av_frame_unref(frame);
 
             continue;
         }
@@ -1535,7 +1536,7 @@ void WFfmpegPlayerPrivate::runDecode()
         //       a step of a frame duration lands on the next frame either way.
         if (seek && getTimeNext(frame, timestamp) - 1 <= seekVideo)
         {
-            av_frame_unref(frame);
+            sk_av_frame_unref(frame);
 
             continue;
         }
@@ -1549,7 +1550,7 @@ void WFfmpegPlayerPrivate::runDecode()
 
         if (abort.loadRelaxed() || serialVideo != serial)
         {
-            av_frame_unref(frame);
+            sk_av_frame_unref(frame);
 
             continue;
         }
@@ -1569,7 +1570,7 @@ void WFfmpegPlayerPrivate::runDecode()
             &&
             dropped < FFMPEGPLAYER_DROP_COUNT)
         {
-            av_frame_unref(frame);
+            sk_av_frame_unref(frame);
 
             dropped++;
 
@@ -1586,19 +1587,19 @@ void WFfmpegPlayerPrivate::runDecode()
         {
             AVFrame * source = applyDepth(frame);
 
-            int result = av_hwframe_transfer_data(frameSoftware, source, 0);
+            int result = sk_av_hwframe_transfer_data(frameSoftware, source, 0);
 
-            if (result >= 0) av_frame_copy_props(frameSoftware, frame);
+            if (result >= 0) sk_av_frame_copy_props(frameSoftware, frame);
 
-            if (source != frame) av_frame_unref(source);
+            if (source != frame) sk_av_frame_unref(source);
 
-            av_frame_unref(frame);
+            sk_av_frame_unref(frame);
 
             frame = frameSoftware;
 
             if (result < 0)
             {
-                av_frame_unref(frame);
+                sk_av_frame_unref(frame);
 
                 locker.relock();
 
@@ -1610,16 +1611,16 @@ void WFfmpegPlayerPrivate::runDecode()
 
         if (serialVideo != serial)
         {
-            av_frame_unref(frame);
+            sk_av_frame_unref(frame);
 
             continue;
         }
 
         WFfmpegFrame item;
 
-        item.frame = av_frame_alloc();
+        item.frame = sk_av_frame_alloc();
 
-        av_frame_move_ref(item.frame, frame);
+        sk_av_frame_move_ref(item.frame, frame);
 
         item.serial = serial;
 
@@ -1654,7 +1655,7 @@ void WFfmpegPlayerPrivate::runVideo()
         {
             AVFrame * frame = frames.dequeue().frame;
 
-            av_frame_free(&frame);
+            sk_av_frame_free(&frame);
 
             prepared = false;
 
@@ -1697,7 +1698,7 @@ void WFfmpegPlayerPrivate::runVideo()
         {
             frames.dequeue();
 
-            av_frame_free(&(item.frame));
+            sk_av_frame_free(&(item.frame));
 
             prepared = false;
 
@@ -1720,7 +1721,7 @@ void WFfmpegPlayerPrivate::runVideo()
             {
                 frames.dequeue();
 
-                av_frame_free(&(item.frame));
+                sk_av_frame_free(&(item.frame));
             }
 
             continue;
@@ -1799,7 +1800,7 @@ void WFfmpegPlayerPrivate::runVideo()
 
         locked = false;
 
-        av_frame_free(&(item.frame));
+        sk_av_frame_free(&(item.frame));
 
         locker.relock();
     }
@@ -1828,18 +1829,18 @@ void WFfmpegPlayerPrivate::runAudio()
 
     AVChannelLayout layout;
 
-    av_channel_layout_default(&layout, format.channelCount());
+    sk_av_channel_layout_default(&layout, format.channelCount());
 
-    swr_alloc_set_opts2(&resample, &layout, getSampleFormat(format.sampleFormat()),
-                        format.sampleRate(), &(codecAudio->ch_layout), codecAudio->sample_fmt,
-                        codecAudio->sample_rate, 0, NULL);
+    sk_swr_alloc_set_opts2(&resample, &layout, getSampleFormat(format.sampleFormat()),
+                           format.sampleRate(), &(codecAudio->ch_layout), codecAudio->sample_fmt,
+                           codecAudio->sample_rate, 0, NULL);
 
     // NOTE: Without an audio device, the video plays alone.
-    if (resample == NULL || swr_init(resample) < 0)
+    if (resample == NULL || sk_swr_init(resample) < 0)
     {
         qWarning("WFfmpegPlayerPrivate::runAudio: Cannot play the audio.");
 
-        swr_free(&resample);
+        sk_swr_free(&resample);
 
         return;
     }
@@ -1908,11 +1909,11 @@ bool WFfmpegPlayerPrivate::open(WFfmpegInput * input)
 
         baseVideo = getBase(stream);
 
-        frameRate = av_q2d(av_guess_frame_rate(format, stream, NULL));
+        frameRate = av_q2d(sk_av_guess_frame_rate(format, stream, NULL));
 
-        parameters = avcodec_parameters_alloc();
+        parameters = sk_avcodec_parameters_alloc();
 
-        avcodec_parameters_copy(parameters, stream->codecpar);
+        sk_avcodec_parameters_copy(parameters, stream->codecpar);
 
         // NOTE: A hardware decoder can fail to open. Like MediaCodec without the codec on the
         //       device: we decode in software.
@@ -1943,7 +1944,7 @@ bool WFfmpegPlayerPrivate::open(WFfmpegInput * input)
 
 bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
 {
-    input->format = avformat_alloc_context();
+    input->format = sk_avformat_alloc_context();
 
     input->format->interrupt_callback.callback = interrupt;
     input->format->interrupt_callback.opaque   = this;
@@ -1970,7 +1971,7 @@ bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
     //       only its demuxer opens, as RTSP, has no protocol here and goes the usual way.
     AVIOInterruptCB callback = { interrupt, this };
 
-    int result = avio_open2(&(input->io), url.constData(), AVIO_FLAG_READ, &callback, &options);
+    int result = sk_avio_open2(&(input->io), url.constData(), AVIO_FLAG_READ, &callback, &options);
 
     if (result >= 0)
     {
@@ -1989,23 +1990,23 @@ bool WFfmpegPlayerPrivate::openFormat(WFfmpegInput * input)
     //       avio_open2 took, as the proxy.
     else if (result != AVERROR_PROTOCOL_NOT_FOUND)
     {
-        av_dict_free(&options);
+        sk_av_dict_free(&options);
 
         return false;
     }
 
-    result = avformat_open_input(&(input->format), url.constData(), NULL, &options);
+    result = sk_avformat_open_input(&(input->format), url.constData(), NULL, &options);
 
-    av_dict_free(&options);
+    sk_av_dict_free(&options);
 
     if (result < 0) return false;
 
-    return (avformat_find_stream_info(input->format, NULL) >= 0);
+    return (sk_avformat_find_stream_info(input->format, NULL) >= 0);
 }
 
 bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 {
-    avcodec_free_context(&codecVideo);
+    sk_avcodec_free_context(&codecVideo);
 
     formatHardware = AV_PIX_FMT_NONE;
 
@@ -2015,7 +2016,7 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 
     AVCodecID id = parameters->codec_id;
 
-    const AVCodec * decoder = avcodec_find_decoder(id);
+    const AVCodec * decoder = sk_avcodec_find_decoder(id);
 
 #ifdef Q_OS_ANDROID
     if (hardware)
@@ -2056,9 +2057,9 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 
     if (decoder == NULL) return false;
 
-    codecVideo = avcodec_alloc_context3(decoder);
+    codecVideo = sk_avcodec_alloc_context3(decoder);
 
-    avcodec_parameters_to_context(codecVideo, parameters);
+    sk_avcodec_parameters_to_context(codecVideo, parameters);
 
     codecVideo->pkt_timebase = av_make_q(baseVideo.num, baseVideo.den);
 
@@ -2066,35 +2067,35 @@ bool WFfmpegPlayerPrivate::openVideo(bool hardware)
 
     if (formatHardware != AV_PIX_FMT_NONE)
     {
-        codecVideo->hw_device_ctx = av_buffer_ref(device);
+        codecVideo->hw_device_ctx = sk_av_buffer_ref(device);
 
         codecVideo->get_format = getFormat;
     }
     // NOTE: As many threads as cores.
     else codecVideo->thread_count = 0;
 
-    if (avcodec_open2(codecVideo, decoder, NULL) >= 0) return true;
+    if (sk_avcodec_open2(codecVideo, decoder, NULL) >= 0) return true;
 
-    avcodec_free_context(&codecVideo);
+    sk_avcodec_free_context(&codecVideo);
 
     return false;
 }
 
 bool WFfmpegPlayerPrivate::openAudio(AVStream * stream)
 {
-    const AVCodec * decoder = avcodec_find_decoder(stream->codecpar->codec_id);
+    const AVCodec * decoder = sk_avcodec_find_decoder(stream->codecpar->codec_id);
 
     if (decoder == NULL) return false;
 
-    codecAudio = avcodec_alloc_context3(decoder);
+    codecAudio = sk_avcodec_alloc_context3(decoder);
 
-    avcodec_parameters_to_context(codecAudio, stream->codecpar);
+    sk_avcodec_parameters_to_context(codecAudio, stream->codecpar);
 
     codecAudio->pkt_timebase = stream->time_base;
 
-    if (avcodec_open2(codecAudio, decoder, NULL) >= 0) return true;
+    if (sk_avcodec_open2(codecAudio, decoder, NULL) >= 0) return true;
 
-    avcodec_free_context(&codecAudio);
+    sk_avcodec_free_context(&codecAudio);
 
     return false;
 }
@@ -2103,7 +2104,7 @@ bool WFfmpegPlayerPrivate::openAudio(AVStream * stream)
 
 void WFfmpegPlayerPrivate::closeInput(WFfmpegInput * input)
 {
-    avformat_close_input(&(input->format));
+    sk_avformat_close_input(&(input->format));
 
     if (input->cache)
     {
@@ -2113,7 +2114,7 @@ void WFfmpegPlayerPrivate::closeInput(WFfmpegInput * input)
 
         input->io = NULL;
     }
-    else avio_closep(&(input->io));
+    else sk_avio_closep(&(input->io));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2174,13 +2175,13 @@ AVFrame * WFfmpegPlayerPrivate::decodeFrame()
 
             mutex.unlock();
 
-            avcodec_flush_buffers(codecVideo);
+            sk_avcodec_flush_buffers(codecVideo);
 
             draining = false;
         }
         else mutex.unlock();
 
-        int result = avcodec_receive_frame(codecVideo, frameDecoded);
+        int result = sk_avcodec_receive_frame(codecVideo, frameDecoded);
 
         if (result == 0)
         {
@@ -2229,7 +2230,7 @@ AVFrame * WFfmpegPlayerPrivate::decodeFrame()
 
             draining = true;
 
-            avcodec_send_packet(codecVideo, NULL);
+            sk_avcodec_send_packet(codecVideo, NULL);
 
             continue;
         }
@@ -2242,7 +2243,7 @@ AVFrame * WFfmpegPlayerPrivate::decodeFrame()
 
         if (item.serial != serial)
         {
-            av_packet_free(&item.packet);
+            sk_av_packet_free(&item.packet);
 
             continue;
         }
@@ -2257,9 +2258,9 @@ AVFrame * WFfmpegPlayerPrivate::decodeFrame()
 
         locker.unlock();
 
-        result = avcodec_send_packet(codecVideo, item.packet);
+        result = sk_avcodec_send_packet(codecVideo, item.packet);
 
-        av_packet_free(&item.packet);
+        sk_av_packet_free(&item.packet);
 
         if (result < 0 && result != AVERROR(EAGAIN) && applySoftware() == false) return NULL;
     }
@@ -2272,7 +2273,7 @@ bool WFfmpegPlayerPrivate::applySoftware()
     if (accelerated == false || decoded) return true;
 
     // NOTE: The device may be the one failing, after a GPU reset, the next source gets a new one.
-    av_buffer_unref(&device);
+    sk_av_buffer_unref(&device);
 
     if (openVideo(false) == false) return false;
 
@@ -2312,19 +2313,20 @@ bool WFfmpegPlayerPrivate::applyFrame(AVFrame * frame)
         locked = false;
     }
 
-    SwsContext * context = sws_getCachedContext(scale, frame->width, frame->height,
-                                                static_cast<AVPixelFormat> (frame->format),
-                                                width, height, AV_PIX_FMT_YUV420P, SWS_BICUBIC,
-                                                NULL, NULL, NULL);
+    SwsContext * context = sk_sws_getCachedContext(scale, frame->width, frame->height,
+                                                   static_cast<AVPixelFormat> (frame->format),
+                                                   width, height, AV_PIX_FMT_YUV420P, SWS_BICUBIC,
+                                                   NULL, NULL, NULL);
 
     if (context == NULL) return false;
 
     // NOTE: The video shader expects the video range, a full range frame is brought to it.
     if (context != scale && frame->color_range == AVCOL_RANGE_JPEG)
     {
-        const int * coefficients = sws_getCoefficients(SWS_CS_ITU709);
+        const int * coefficients = sk_sws_getCoefficients(SWS_CS_ITU709);
 
-        sws_setColorspaceDetails(context, coefficients, 1, coefficients, 0, 0, 1 << 16, 1 << 16);
+        sk_sws_setColorspaceDetails(context, coefficients, 1, coefficients, 0, 0,
+                                    1 << 16, 1 << 16);
     }
 
     scale = context;
@@ -2336,7 +2338,7 @@ bool WFfmpegPlayerPrivate::applyFrame(AVFrame * frame)
         locked = true;
     }
 
-    sws_scale(scale, frame->data, frame->linesize, 0, frame->height, planes, pitches);
+    sk_sws_scale(scale, frame->data, frame->linesize, 0, frame->height, planes, pitches);
 
     return true;
 }
@@ -2475,7 +2477,7 @@ void WFfmpegPlayerPrivate::clearFrames()
 {
     foreach (WFfmpegFrame item, frames)
     {
-        av_frame_free(&(item.frame));
+        sk_av_frame_free(&(item.frame));
     }
 
     frames.clear();
@@ -2485,7 +2487,7 @@ void WFfmpegPlayerPrivate::clearQueue(WFfmpegQueue & queue)
 {
     foreach (WFfmpegPacket item, queue.packets)
     {
-        av_packet_free(&item.packet);
+        sk_av_packet_free(&item.packet);
     }
 
     queue.packets.clear();
@@ -2526,7 +2528,7 @@ AVFrame * WFfmpegPlayerPrivate::applyDepth(AVFrame * frame)
 
     if (filter == NULL
         ||
-        av_pix_fmt_desc_get(context->sw_format)->comp[0].depth <= 8) return frame;
+        sk_av_pix_fmt_desc_get(context->sw_format)->comp[0].depth <= 8) return frame;
 
     // NOTE: A graph per frames context, made once: a failed one is not tried again.
     if (graphFrames != context)
@@ -2615,27 +2617,27 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
     // NOTE: A source without byte ranges can't resume, so it does not reconnect: at the end of
     //       a stream without length FFmpeg would take it for a cut.
-    av_dict_set(&options, "reconnect",                  "1", 0);
-    av_dict_set(&options, "reconnect_on_network_error", "1", 0);
-    av_dict_set(&options, "reconnect_delay_max",        "8", 0);
+    sk_av_dict_set(&options, "reconnect",                  "1", 0);
+    sk_av_dict_set(&options, "reconnect_on_network_error", "1", 0);
+    sk_av_dict_set(&options, "reconnect_delay_max",        "8", 0);
 
     // NOTE: Seeks reuse the connection instead of opening a new one.
-    av_dict_set(&options, "multiple_requests", "1", 0);
+    sk_av_dict_set(&options, "multiple_requests", "1", 0);
 
     // NOTE: A server as YouTube's serves a long request at about twice the playback speed, and
     //       requests of 10 MB at full speed.
-    av_dict_set(&options, "request_size", "10485760", 0);
+    sk_av_dict_set(&options, "request_size", "10485760", 0);
 
-    av_dict_set(&options, "rw_timeout", "20000000", 0);
+    sk_av_dict_set(&options, "rw_timeout", "20000000", 0);
 
     if (proxy.isEmpty() == false)
     {
-        av_dict_set(&options, "http_proxy", proxy.constData(), 0);
+        sk_av_dict_set(&options, "http_proxy", proxy.constData(), 0);
     }
 
     if (header.isEmpty() == false)
     {
-        av_dict_set(&options, "headers", header.constData(), 0);
+        sk_av_dict_set(&options, "headers", header.constData(), 0);
     }
 
     return options;
@@ -2686,12 +2688,12 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 {
     if (timestamp == AV_NOPTS_VALUE) return -1;
 
-    return av_rescale(timestamp - base.start, (qint64) base.num * 1000, base.den);
+    return sk_av_rescale(timestamp - base.start, (qint64) base.num * 1000, base.den);
 }
 
 /* static */ qint64 WFfmpegPlayerPrivate::getTimestamp(const WFfmpegBase & base, int msec)
 {
-    return av_rescale(msec, base.den, (qint64) base.num * 1000) + base.start;
+    return sk_av_rescale(msec, base.den, (qint64) base.num * 1000) + base.start;
 }
 
 // NOTE: The stream of the track picked when it is one of that type, otherwise the best one. A
@@ -2713,7 +2715,7 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 
     if (type != AVMEDIA_TYPE_VIDEO || format->nb_programs <= 1)
     {
-        return av_find_best_stream(format, (AVMediaType) type, -1, related, NULL, 0);
+        return sk_av_find_best_stream(format, (AVMediaType) type, -1, related, NULL, 0);
     }
 
     // NOTE: The video of a variant list is the one closest to the quality, as VLC's
@@ -2750,11 +2752,11 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
 // NOTE: The name of a track is its title, otherwise its language, as VLC's.
 /* static */ QString WFfmpegPlayerPrivate::getName(AVStream * stream, int index)
 {
-    AVDictionaryEntry * entry = av_dict_get(stream->metadata, "title", NULL, 0);
+    AVDictionaryEntry * entry = sk_av_dict_get(stream->metadata, "title", NULL, 0);
 
     if (entry) return QString::fromUtf8(entry->value);
 
-    entry = av_dict_get(stream->metadata, "language", NULL, 0);
+    entry = sk_av_dict_get(stream->metadata, "language", NULL, 0);
 
     if (entry) return QString::fromUtf8(entry->value);
 
@@ -2803,13 +2805,13 @@ qint64 WFfmpegPlayerPrivate::getWait(int time, qint64 * slot) const
     AVCodecID codec = static_cast<AVCodecID> (id);
 
 #ifdef Q_OS_ANDROID
-    QByteArray name = QByteArray(avcodec_get_name(codec)) + "_mediacodec";
+    QByteArray name = QByteArray(sk_avcodec_get_name(codec)) + "_mediacodec";
 
-    return avcodec_find_decoder_by_name(name.constData());
+    return sk_avcodec_find_decoder_by_name(name.constData());
 #else
-    if (codec == AV_CODEC_ID_AV1) return avcodec_find_decoder_by_name("av1");
+    if (codec == AV_CODEC_ID_AV1) return sk_avcodec_find_decoder_by_name("av1");
 
-    return avcodec_find_decoder(codec);
+    return sk_avcodec_find_decoder(codec);
 #endif
 }
 
