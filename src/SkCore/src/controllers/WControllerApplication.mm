@@ -367,8 +367,11 @@ int WControllerApplication::orientationCamera(int orientation, const QString & i
 }
 
 /* Q_INVOKABLE static */ void WControllerApplication::showPlayback(const QString & title,
-                                                                   const QString & author)
+                                                                   const QString & author,
+                                                                   const QString & cover)
 {
+    Q_UNUSED(cover);
+
     static WControllerApplicationPlayback * playback = NULL;
 
     if (playback == NULL)

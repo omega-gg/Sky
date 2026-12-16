@@ -42,6 +42,7 @@ import org.qtproject.qt.android.bindings.QtActivity;
 
 // Sk includes
 import gg.omega.WFile;
+import gg.omega.WServicePlayback;
 
 public class WActivity extends QtActivity
 {
@@ -63,6 +64,12 @@ public class WActivity extends QtActivity
     public static native void imageSelected(String fileName);
 
     public static native void shareFinished(boolean ok);
+
+    public static native void playbackUpdated(int status);
+
+    public static native void playbackSeek(int msec);
+
+    public static native void quitApplication();
 
     //---------------------------------------------------------------------------------------------
     // Interface
@@ -128,6 +135,62 @@ public class WActivity extends QtActivity
         }
         else attributes.layoutInDisplayCutoutMode
                 = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+    }
+
+    // NOTE: The service keeps the application running in the background, with the playback
+    //       controls in its notification.
+    public void showPlayback(String title, String author, String cover)
+    {
+        runOnUiThread(() ->
+        {
+            WServicePlayback.title  = title;
+            WServicePlayback.author = author;
+            WServicePlayback.cover  = cover;
+
+            WServicePlayback.visible = true;
+
+            // NOTE: Android forbids starting a foreground service from the background.
+            if (WServicePlayback.instance != null)
+            {
+                WServicePlayback.instance.update();
+
+                return;
+            }
+
+            try
+            {
+                startForegroundService(new Intent(this, WServicePlayback.class));
+            }
+            catch (IllegalStateException e) {}
+        });
+    }
+
+    public void hidePlayback()
+    {
+        runOnUiThread(() ->
+        {
+            WServicePlayback.visible = false;
+
+            // NOTE: A starting service stops itself once in the foreground.
+            if (WServicePlayback.instance == null) return;
+
+            WServicePlayback.instance = null;
+
+            stopService(new Intent(this, WServicePlayback.class));
+        });
+    }
+
+    public void updatePlayback(boolean playing, int currentTime, int duration)
+    {
+        runOnUiThread(() ->
+        {
+            WServicePlayback.playing = playing;
+
+            WServicePlayback.currentTime = currentTime;
+            WServicePlayback.duration    = duration;
+
+            if (WServicePlayback.instance != null) WServicePlayback.instance.update();
+        });
     }
 
     public void goBack()
@@ -211,6 +274,15 @@ public class WActivity extends QtActivity
         setIntent(intent);
 
         updateIntent();
+    }
+
+    // NOTE: With background_running, Qt does not quit the application when the activity is
+    //       destroyed but QtActivity.onDestroy still waits for it to exit. So we quit it.
+    @Override protected void onDestroy()
+    {
+        if (isChangingConfigurations() == false) quitApplication();
+
+        super.onDestroy();
     }
 
     //---------------------------------------------------------------------------------------------

@@ -151,7 +151,7 @@ public: // Enums
 
     enum Permission { Denied, Granted, Requested, RequestedGranted };
 
-    enum Playback { Play, Pause, Stop };
+    enum Playback { Play, Pause, Stop, Previous, Next };
 
     //---------------------------------------------------------------------------------------------
     // QML
@@ -237,9 +237,13 @@ public: // Static functions
 #endif
 
     Q_INVOKABLE static void showPlayback(const QString & title,
-                                         const QString & author = QString());
+                                         const QString & author = QString(),
+                                         const QString & cover  = QString());
 
     Q_INVOKABLE static void hidePlayback();
+
+    Q_INVOKABLE static void updatePlayback(bool playing, int currentTime = -1,
+                                                         int duration    = -1);
 
     // NOTE iOS: This function is defined in WControllerApplication.mm
     Q_INVOKABLE static void vibrate(int msec);
@@ -587,6 +591,8 @@ signals:
     void permissionUpdated(const QString & id, WControllerApplication::Permission status);
 
     void playbackUpdated(Playback status);
+
+    void playbackSeek(int msec);
 
     void aboutToQuit();
 

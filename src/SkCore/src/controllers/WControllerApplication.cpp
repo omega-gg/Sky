@@ -215,6 +215,11 @@ void WControllerApplicationPrivate::init()
 #ifdef QT_4
     qsrand(QTime::currentTime().msec());
 #endif
+
+#ifdef Q_OS_ANDROID
+    // NOTE android: The playback controls emit playbackUpdated from the Android thread.
+    qRegisterMetaType<WControllerApplication::Playback>("Playback");
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -751,12 +756,54 @@ Qt::KeyboardModifiers WControllerApplication::keypad(Qt::KeyboardModifiers flags
 
 #ifndef Q_OS_IOS
 
-/* Q_INVOKABLE static */ void WControllerApplication::showPlayback(const QString &,
-                                                                   const QString &) {}
+/* Q_INVOKABLE static */ void WControllerApplication::showPlayback(const QString & title,
+                                                                   const QString & author,
+                                                                   const QString & cover)
+{
+#ifdef Q_OS_ANDROID
+    W_ANDROID_ACTIVITY(jni)
 
-/* Q_INVOKABLE static */ void WControllerApplication::hidePlayback() {}
+    if (jni.isValid() == false) return;
+
+    QJniObject jniTitle  = QJniObject::fromString(title);
+    QJniObject jniAuthor = QJniObject::fromString(author);
+    QJniObject jniCover  = QJniObject::fromString(cover);
+
+    jni.callMethod<void>("showPlayback",
+                         "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                         jniTitle.object<jstring>(), jniAuthor.object<jstring>(),
+                         jniCover.object<jstring>());
+#else
+    Q_UNUSED(title); Q_UNUSED(author); Q_UNUSED(cover);
+#endif
+}
+
+/* Q_INVOKABLE static */ void WControllerApplication::hidePlayback()
+{
+#ifdef Q_OS_ANDROID
+    W_ANDROID_ACTIVITY(jni)
+
+    if (jni.isValid() == false) return;
+
+    jni.callMethod<void>("hidePlayback");
+#endif
+}
 
 #endif
+
+/* Q_INVOKABLE static */ void WControllerApplication::updatePlayback(bool playing, int currentTime,
+                                                                                   int duration)
+{
+#ifdef Q_OS_ANDROID
+    W_ANDROID_ACTIVITY(jni)
+
+    if (jni.isValid() == false) return;
+
+    jni.callMethod<void>("updatePlayback", "(ZII)V", playing, currentTime, duration);
+#else
+    Q_UNUSED(playing); Q_UNUSED(currentTime); Q_UNUSED(duration);
+#endif
+}
 
 //-------------------------------------------------------------------------------------------------
 
@@ -3366,6 +3413,25 @@ JNIEXPORT void JNICALL
 Java_gg_omega_WActivity_shareFinished(JNIEnv *, jobject, jboolean ok)
 {
     emit sk->shareFinished(ok);
+}
+
+JNIEXPORT void JNICALL
+Java_gg_omega_WActivity_playbackUpdated(JNIEnv *, jobject, jint status)
+{
+    emit sk->playbackUpdated(static_cast<WControllerApplication::Playback> (status));
+}
+
+JNIEXPORT void JNICALL
+Java_gg_omega_WActivity_playbackSeek(JNIEnv *, jobject, jint msec)
+{
+    emit sk->playbackSeek(msec);
+}
+
+JNIEXPORT void JNICALL
+Java_gg_omega_WActivity_quitApplication(JNIEnv *, jobject)
+{
+    // NOTE: The application might have quit already.
+    if (qApp) sk->quit();
 }
 
 #ifdef __cplusplus
