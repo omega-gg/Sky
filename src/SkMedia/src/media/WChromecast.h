@@ -74,6 +74,9 @@ public: // Interface
     // NOTE: The subtitle goes as a WebVTT track, a change restarts the stream at the current time.
     void setSubtitle(const QString & url);
 
+    // NOTE: The title and cover the device shows, they go with the next LOAD.
+    void setMetadata(const QString & title, const QString & cover);
+
     // NOTE: The keyframe the device shows, for a scan (see WFfmpegRelay::getFrame).
     QImage getFrame    ();
     QImage getFrameGray();

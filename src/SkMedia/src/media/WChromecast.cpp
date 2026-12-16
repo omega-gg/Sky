@@ -34,6 +34,7 @@
 
 // Sk includes
 #include <WControllerFile>
+#include <WControllerNetwork>
 #include <WFfmpegRelay>
 #include <WBackendSubtitle>
 
@@ -65,6 +66,9 @@ static const int CHROMECAST_IMAGE = 10000;
 static const int CHROMECAST_STOP = 5000;
 
 static const int CHROMECAST_TRACK = 1;
+
+// NOTE: The generic metadata: a title and images.
+static const int CHROMECAST_METADATA = 0;
 
 // NOTE: A Cast message is 64 KB at most.
 static const int CHROMECAST_MESSAGE = 65536;
@@ -402,6 +406,23 @@ void WChromecastPrivate::sendLoad()
 
         item.insert("duration", length / 1000.0);
     }
+
+    QJsonObject metadata;
+
+    metadata.insert("metadataType", CHROMECAST_METADATA);
+    metadata.insert("title",        title);
+
+    // NOTE: The device loads the cover itself.
+    if (WControllerNetwork::urlIsHttp(cover))
+    {
+        QJsonObject image;
+
+        image.insert("url", cover);
+
+        metadata.insert("images", QJsonArray() << image);
+    }
+
+    item.insert("metadata", metadata);
 
     QJsonObject object;
 
@@ -1048,6 +1069,14 @@ void WChromecast::setSubtitle(const QString & url)
     }
 
     d->subtitle->setSource(url);
+}
+
+void WChromecast::setMetadata(const QString & title, const QString & cover)
+{
+    Q_D(WChromecast);
+
+    d->title = title;
+    d->cover = cover;
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -104,7 +104,8 @@ and `SK_NO_FFMPEGGRAPH`, and `SK_NO_FFMPEGRELAY` or `SK_NO_BACKENDSUBTITLE` impl
   PONG answers each PING, and 15 s without a message loses the connection.
 - **`play(at)` and `seek()`:** start the relay with a new session. When it's ready, LOAD sends the
   relay URL (never the loopback one), its content type, `streamType` BUFFERED or LIVE, the
-  duration, `autoplay`, the subtitle track and its style.
+  duration, `autoplay`, the subtitle track and its style, and the title and cover of the
+  `WPlayer` track (`setMetadata`) that the TV and the phone's cast controls show.
 - **`MEDIA_STATUS` of the current session:** `EventPlaying` goes out when the relay is ready.
   PLAYING starts a 250 ms timer that posts `EventTimeChanged(start + currentTime + elapsed)`,
   BUFFERING stops it and posts `EventBuffering 0`, PAUSED stops it. IDLE ERROR falls back, any

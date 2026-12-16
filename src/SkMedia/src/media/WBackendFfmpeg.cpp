@@ -32,6 +32,7 @@
 // Sk includes
 #include <WControllerMedia>
 #include <WControllerPlaylist>
+#include <WPlayer>
 
 // FFmpeg includes
 extern "C"
@@ -370,6 +371,12 @@ void WBackendFfmpegPrivate::applySource()
 #ifndef SK_NO_CHROMECAST
     if (cast)
     {
+        Q_Q(WBackendFfmpeg);
+
+        WPlayer * parent = q->player();
+
+        if (parent) cast->setMetadata(parent->trackTitle(), parent->trackCover());
+
         cast->setSource(currentMedia, currentAudio, options, loop);
 
         return;

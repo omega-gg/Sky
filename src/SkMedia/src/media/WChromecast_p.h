@@ -167,6 +167,9 @@ public: // Variables
     // NOTE: The last LOAD has a subtitle track.
     bool subtitled;
 
+    QString title;
+    QString cover;
+
     QElapsedTimer alive;
 
     QTimer timerTime;
