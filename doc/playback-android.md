@@ -119,6 +119,10 @@ nothing.
   started. The title goes through `st.getTabTitle`, as in MotionMonkey, with the tab's author and
   cover. It runs from the player's `onHasStartedChanged`, `onSourceChanged`, `onIsPlayingChanged`,
   `onDurationChanged` and `onStateLoadChanged`.
+- `pHidePlayback()` hides the playback once it stops, from `onHasStartedChanged` and when the
+  remote device disconnects. While a device is connected it keeps the service with a paused
+  state: Android forbids starting it again from the background, and without it the application
+  loses its network a few seconds later, and with it the connection.
 - `ControllerCore` registers `LocalObject`, which `st.getTabTitle` reads.
 - `onPlaybackUpdated` and `onPlaybackSeek` are the same as MotionMonkey's. tevolution holds a
   single track, so previous and next do nothing.
