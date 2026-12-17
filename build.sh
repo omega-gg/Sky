@@ -329,7 +329,13 @@ elif [ $1 = "macOS" ]; then
 
 elif [ $1 = "iOS" ]; then
 
-    spec="macx-ios-clang"
+    if [ $qt = "qt6" ]; then
+
+        # NOTE iOS/Qt6: mkspec defaults the simulator to x86_64.
+        spec="macx-ios-clang QMAKE_APPLE_SIMULATOR_ARCHS=arm64"
+    else
+        spec="macx-ios-clang"
+    fi
 
 elif [ $1 = "linux" ]; then
 
