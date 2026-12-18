@@ -127,6 +127,23 @@ nothing.
 - `onPlaybackUpdated` and `onPlaybackSeek` are the same as MotionMonkey's. tevolution holds a
   single track, so previous and next do nothing.
 
+## Downloads
+A download also needs the application running in the background, and the playback service only
+covers it while a track plays. Without a foreground service Android blocks the network and
+freezes the process a few seconds after Home, so the download stalls.
+
+- `WControllerApplication::showDownload(title, progress)` starts the service, or updates its
+  notification. `hideDownload()` stops it. Both do nothing outside Android.
+- `WServiceDownload.java` follows `WServicePlayback`: the same `visible` and `instance` start and
+  stop, with a notification that shows the progress in percent. Its type is `dataSync`, which
+  Android 15 limits to 6 hours a day: `onTimeout` stops the service.
+- The manifest declares the service with `foregroundServiceType="dataSync"`, and the
+  `FOREGROUND_SERVICE_DATA_SYNC` permission.
+- Android 13 hides the notification without `POST_NOTIFICATIONS`, which MotionMonkey does not
+  request. The service runs all the same: only the progress does not show.
+- MotionMonkey `content/PanelDownloads.qml`: `pUpdateDownload()` shows the service while a
+  download runs, from `onIsActiveChanged` and `onProgressChanged`.
+
 ## Later
 - iOS: the cover as `MPMediaItemArtwork`, and the seek as `changePlaybackPositionCommand`.
 - The audio focus, and a pause when the headphones are unplugged.

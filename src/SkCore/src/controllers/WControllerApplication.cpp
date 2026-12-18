@@ -805,6 +805,34 @@ Qt::KeyboardModifiers WControllerApplication::keypad(Qt::KeyboardModifiers flags
 #endif
 }
 
+/* Q_INVOKABLE static */ void WControllerApplication::showDownload(const QString & title,
+                                                                   int             progress)
+{
+#ifdef Q_OS_ANDROID
+    W_ANDROID_ACTIVITY(jni)
+
+    if (jni.isValid() == false) return;
+
+    QJniObject jniTitle = QJniObject::fromString(title);
+
+    jni.callMethod<void>("showDownload", "(Ljava/lang/String;I)V",
+                         jniTitle.object<jstring>(), progress);
+#else
+    Q_UNUSED(title); Q_UNUSED(progress);
+#endif
+}
+
+/* Q_INVOKABLE static */ void WControllerApplication::hideDownload()
+{
+#ifdef Q_OS_ANDROID
+    W_ANDROID_ACTIVITY(jni)
+
+    if (jni.isValid() == false) return;
+
+    jni.callMethod<void>("hideDownload");
+#endif
+}
+
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------

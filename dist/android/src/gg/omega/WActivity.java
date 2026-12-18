@@ -193,6 +193,46 @@ public class WActivity extends QtActivity
         });
     }
 
+    public void showDownload(String title, int progress)
+    {
+        runOnUiThread(() ->
+        {
+            WServiceDownload.title    = title;
+            WServiceDownload.progress = progress;
+
+            WServiceDownload.visible = true;
+
+            // NOTE: Android forbids starting a foreground service from the background.
+            if (WServiceDownload.instance != null)
+            {
+                WServiceDownload.instance.update();
+
+                return;
+            }
+
+            try
+            {
+                startForegroundService(new Intent(this, WServiceDownload.class));
+            }
+            catch (IllegalStateException e) {}
+        });
+    }
+
+    public void hideDownload()
+    {
+        runOnUiThread(() ->
+        {
+            WServiceDownload.visible = false;
+
+            // NOTE: A starting service stops itself once in the foreground.
+            if (WServiceDownload.instance == null) return;
+
+            WServiceDownload.instance = null;
+
+            stopService(new Intent(this, WServiceDownload.class));
+        });
+    }
+
     public void goBack()
     {
         Intent intent = new Intent(Intent.ACTION_MAIN);
