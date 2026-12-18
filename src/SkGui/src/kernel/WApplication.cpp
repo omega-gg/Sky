@@ -32,6 +32,8 @@
 #endif
 #ifdef Q_OS_MACOS
 #include <QFileOpenEvent>
+#elif defined(Q_OS_ANDROID)
+#include <stdlib.h>
 #endif
 
 // Sk includes
@@ -77,6 +79,22 @@ WSingleApplication::WSingleApplication(int & argc, char ** argv)
     }
 
     return QtSingleApplication::event(event);
+}
+
+#endif
+
+#ifdef Q_OS_ANDROID
+
+//=================================================================================================
+// Static functions
+//=================================================================================================
+
+// NOTE android: Qt calls System.exit once the application quit and the native exit destroys the
+//               mutexes the renderer threads (hwui) still wait on, which aborts. This handler runs
+//               before those destructors and ends the process.
+static void exitApplication()
+{
+    _Exit(0);
 }
 
 #endif
@@ -154,6 +172,12 @@ WSingleApplication::WSingleApplication(int & argc, char ** argv)
 #endif
 
     if (application == NULL) return NULL;
+
+#ifdef Q_OS_ANDROID
+    // NOTE android: The handlers of exit run in reverse order so this one runs before the ones of
+    //               the system libraries loaded earlier.
+    atexit(exitApplication);
+#endif
 
     W_CREATE_CONTROLLER(WControllerApplication);
 
