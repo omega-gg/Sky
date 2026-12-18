@@ -245,7 +245,7 @@ public: // Static functions
     Q_INVOKABLE static void updatePlayback(bool playing, int currentTime = -1,
                                                          int duration    = -1);
 
-    // NOTE android: The downloads go on in the background, with their progress in percent.
+    // NOTE android: The downloads go on in the background.
     Q_INVOKABLE static void showDownload(const QString & title, int progress = 0);
     Q_INVOKABLE static void hideDownload();
 
