@@ -61,9 +61,22 @@ libtorrent 2.1 comes with three disk backends. The default one on Windows is `pr
   itself: without the buffer updates of Sky it still takes 20 s. It also needs a 64 bit build,
   and can hash a piece from memory before its last blocks are written.
 - **`posix`:** it writes each block before reporting it, but it is too slow.
-- **Conclusion:** keep `pread`, and move the buffer when the blocks of a piece are written. This
-  is not done yet. The pieces of the resume data have no block alert, so `loadResume` has to read
-  the new `pieces` format first.
+- **Conclusion:** keep `pread`, and only take a piece into account once it is written.
+
+`isWritten` in `WTorrentEngine` looks for the piece in the download queue of libtorrent, where it
+stays until its last block is written, and `onWrite` checks it again 10 ms later. `have_piece`
+does not work for this: it is documented as "written to disk", but it is also true for a piece
+that only passed its hash check. The bytes sent to the player, compared with the source file:
+
+| | Before | After |
+|---|---|---|
+| Wrong bytes, 3 runs of 4 seeks at 3 MB/s | 2.9 to 3.1 MB per run | 0 |
+| Wrong bytes, 3 runs with no limit | 0.46 MB, 0 and 0 | 0 |
+| Average of 12 seeks | 5.4 s | 5.5 s, within the noise |
+| Start from the cache | 0.6 s | 0.6 s |
+| CPU, 20 s with no limit | 9.3 to 10.0 s | 10.6 to 11.3 s |
+
+The buffer also moves inside a piece now, while its blocks are written.
 
 ### Open points
 
