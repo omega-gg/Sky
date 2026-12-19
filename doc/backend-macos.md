@@ -2,7 +2,7 @@
 
 ## Context
 
-`backend-ffmpeg.md` measures the FFmpeg engine on Windows, where AV1 decodes on the GPU. This
+`plan/backend-ffmpeg.md` measures the FFmpeg engine on Windows, where AV1 decodes on the GPU. This
 is the same comparison on Apple Silicon, where it does not: an M1 has no AV1 decoder, and
 YouTube serves AV1, so both engines decode it in software.
 
@@ -87,7 +87,7 @@ The x86_64 column matches the one measured on 2026-11-11, so both tables compare
 
 This is not a hardware path: the arm64 slice falls back to software AV1 exactly as the x86_64
 one does, it just runs its NEON code natively. For reference, 4K60 AV1 on the GPU takes 41 to
-51% on the Windows laptop of `backend-ffmpeg.md`.
+51% on the Windows laptop of `plan/backend-ffmpeg.md`.
 
 The HDR source gains less, a third instead of a half, and natively costs more than the SDR one
 where under Rosetta it costs less. The 10 bits path may have less NEON behind it than the 8 bits

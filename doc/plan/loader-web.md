@@ -35,8 +35,8 @@ Rules: efficient, minimal, clean and simple; reuse Sky; faithful to the codebase
   `WLoaderNetwork` and every other query are untouched.
 - **Backends limit its use by design.** A backend sets `type "web"` only on the queries a site
   actually protects (usually the page or search query), and keeps its API, media and cover
-  queries on the default loader. `doc/loader-web.md` states this rule for backend authors. There
-  is no native solver and no automatic fallback, so `WLoaderNetwork` never pays for it.
+  queries on the default loader. `doc/plan/loader-web.md` states this rule for backend authors.
+  There is no native solver and no automatic fallback, so `WLoaderNetwork` never pays for it.
 - **Minimal web dependency:**
   - Qt WebView only: the QML module plus one backend plugin per platform;
   - WebEngine stays only where it's Qt's only backend, Linux;
@@ -196,7 +196,7 @@ itself ships for MinGW. We build the backend ourselves:
   - the WebEngine copies (`QtWebEngineProcess`, `resources`, the QtWebEngine QML module and the
     macOS frameworks) are removed on macOS and Windows MSVC, and stay on Linux.
 - **`configure.sh`:** copies `include/WebView2` and the loader DLL.
-- **`doc/loader-web.md`:** this plan, then the learnings.
+- **`doc/plan/loader-web.md`:** this plan, then the learnings.
 
 **3rdparty:** `generate.sh` changes:
 - it adds `qtwebview` to the MinGW Qt modules;
