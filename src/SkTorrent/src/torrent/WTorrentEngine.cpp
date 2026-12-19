@@ -502,14 +502,23 @@ bool WTorrentEnginePrivate::loadResume(WTorrentData * data, const QString & file
 
             for (int j = 0; j < 8; j++)
             {
+#ifdef LIBTORRENT_ABI_1
                 if (character & 1)
+#else
+                // NOTE libtorrent: The first block is the highest bit.
+                if (character & 0x80)
+#endif
                 {
                     qDebug("BLOCK %d", block);
 
                     blocks->setBit(block);
                 }
 
+#ifdef LIBTORRENT_ABI_1
                 character >>= 1;
+#else
+                character <<= 1;
+#endif
 
                 block++;
             }
