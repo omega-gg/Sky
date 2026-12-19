@@ -76,6 +76,7 @@ static const int TORRENTENGINE_PRIORITY_INTERVAL = 1;
 
 static const int TORRENTENGINE_INTERVAL        = 1000;
 static const int TORRENTENGINE_INTERVAL_REMOVE =  100;
+static const int TORRENTENGINE_INTERVAL_WRITE  =   10;
 
 static const int TORRENTENGINE_INTERVAL_CLEAR = TORRENTENGINE_INTERVAL
                                                 +
@@ -1410,6 +1411,22 @@ void WTorrentEnginePrivate::applyPiece(const torrent_handle & handle,
 
 //-------------------------------------------------------------------------------------------------
 
+bool WTorrentEnginePrivate::isWritten(const torrent_handle & handle, int piece) const
+{
+    std::vector<partial_piece_info> queue;
+
+    handle.get_download_queue(queue);
+
+    foreach (const partial_piece_info & info, queue)
+    {
+        if (info.piece_index == piece_index_t(piece)) return false;
+    }
+
+    return true;
+}
+
+//-------------------------------------------------------------------------------------------------
+
 void WTorrentEnginePrivate::applyBuffer(WTorrentStream * stream) const
 {
     qint64 size = stream->size;
@@ -2125,6 +2142,21 @@ void WTorrentEnginePrivate::events()
 void WTorrentEnginePrivate::onUpdate()
 {
     session->post_torrent_updates(torrent_handle::query_accurate_download_counters);
+}
+
+void WTorrentEnginePrivate::onWrite()
+{
+    Q_Q(WTorrentEngine);
+
+    foreach (WTorrentData * data, torrents)
+    {
+        foreach (int piece, data->writes)
+        {
+            QCoreApplication::postEvent(q, new WTorrentEngineValue(EventPiece, data->hash, piece));
+        }
+
+        data->writes.clear();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3125,6 +3157,19 @@ WTorrentEngine::WTorrentEngine(const QString & path, qint64    sizeMax,
         QBitArray * pieces = &(data->pieces);
 
         int piece = eventTorrent->value.toInt();
+
+        // NOTE libtorrent: A piece leaves the download queue once it's written to the disk.
+        if (d->isWritten(handle, piece) == false)
+        {
+            if (data->writes.isEmpty())
+            {
+                QTimer::singleShot(TORRENTENGINE_INTERVAL_WRITE, this, SLOT(onWrite()));
+            }
+
+            data->writes.append(piece);
+
+            return true;
+        }
 
         // NOTE: A piece we already have can come again when the torrent resumes.
         bool added = (pieces->at(piece) == false);

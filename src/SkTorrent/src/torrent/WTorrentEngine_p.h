@@ -159,6 +159,9 @@ struct WTorrentData
     QBitArray pieces;
     QBitArray blocks;
 
+    // NOTE: The pieces that are not written to the disk yet.
+    QList<int> writes;
+
     QList<WTorrentItem *> items;
 
 #ifdef LIBTORRENT_ABI_1
@@ -264,6 +267,8 @@ public: // Functions
     void applyBlock(const torrent_handle & handle, WTorrentStream * stream, int block);
     void applyPiece(const torrent_handle & handle, WTorrentStream * stream, int current);
 
+    bool isWritten(const torrent_handle & handle, int piece) const;
+
     void applyBuffer(WTorrentStream * item) const;
     void applyFinish(WTorrentItem   * item) const;
 
@@ -311,6 +316,7 @@ public: // Events
 
 public: // Slots
     void onUpdate();
+    void onWrite ();
 
     void onRemove      ();
     void onRemoveMagnet();

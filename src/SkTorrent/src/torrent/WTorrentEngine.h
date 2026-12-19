@@ -92,6 +92,7 @@ private:
     W_DECLARE_PRIVATE(WTorrentEngine)
 
     Q_PRIVATE_SLOT(d_func(), void onUpdate())
+    Q_PRIVATE_SLOT(d_func(), void onWrite ())
 
     Q_PRIVATE_SLOT(d_func(), void onRemove      ())
     Q_PRIVATE_SLOT(d_func(), void onRemoveMagnet())
