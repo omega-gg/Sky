@@ -1108,6 +1108,9 @@ bool WTorrentEnginePrivate::removeSource(WTorrentSource * source)
 void WTorrentEnginePrivate::prioritize(const torrent_handle & handle,
                                        WTorrentStream       * stream, qint64 position) const
 {
+    // NOTE: The file can start inside its first piece.
+    position += stream->start;
+
     int begin = stream->begin;
     int end   = stream->end;
 
