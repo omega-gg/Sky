@@ -222,6 +222,10 @@ void WTorrentEnginePrivate::createSession()
     pack.set_int(settings_pack::connection_speed,      200);
     pack.set_int(settings_pack::torrent_connect_boost, 100);
 
+    // NOTE: libtorrent queues the torrents past 3 downloads by default.
+    pack.set_int(settings_pack::active_downloads, -1);
+    pack.set_int(settings_pack::active_limit,     -1);
+
     //pack.set_int(settings_pack::max_failcount,      1);
     pack.set_int(settings_pack::min_reconnect_time,   1);
     pack.set_int(settings_pack::peer_connect_timeout, 3);
