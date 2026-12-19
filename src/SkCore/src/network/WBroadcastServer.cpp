@@ -32,6 +32,7 @@
 #include <QUdpSocket>
 #include <QHostInfo>
 #include <QNetworkInterface>
+#include <QNetworkProxy>
 
 // Sk includes
 #include <WControllerApplication>
@@ -481,6 +482,9 @@ void WBroadcastServerPrivate::setConnected(bool connected)
     //       local address it leaves from. A TCP request waits for an answer (30 seconds timeout
     //       for a VPN / firewall).
     QUdpSocket socket;
+
+    // NOTE: A local proxy would hide the address.
+    socket.setProxy(QNetworkProxy::NoProxy);
 
     socket.connectToHost("8.8.8.8", 53);
 
