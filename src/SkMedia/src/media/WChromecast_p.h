@@ -127,6 +127,9 @@ public: // Variables
     int request;
     int requestLoad;
 
+    // NOTE: The launch attempts, back to 0 when the receiver is gone.
+    int launches;
+
     // NOTE: The media session of the current stream, -1 until the device loads it.
     int media;
 

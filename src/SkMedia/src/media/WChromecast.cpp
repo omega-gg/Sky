@@ -197,6 +197,8 @@ void WChromecastPrivate::init(const WChromecastDevice & device)
     request     = 0;
     requestLoad = 0;
 
+    launches = 0;
+
     media = -1;
 
     session = 0;
@@ -337,6 +339,8 @@ void WChromecastPrivate::clearApplication()
     application = QString();
     transport   = QString();
 
+    launches = 0;
+
     media = -1;
 
     if (started) post(WFfmpegPlayer::EventError);
@@ -471,6 +475,8 @@ void WChromecastPrivate::sendLoad()
 // NOTE: We open the Default Media Receiver, its status gives the transport we talk to.
 void WChromecastPrivate::launch()
 {
+    launches++;
+
     QJsonObject object;
 
     object.insert("appId", CHROMECAST_APPLICATION);
@@ -530,7 +536,15 @@ void WChromecastPrivate::applyMessage(const QByteArray & message)
     {
         if (type == "LAUNCH_ERROR")
         {
-            if (started) post(WFfmpegPlayer::EventError);
+            qWarning("WChromecastPrivate::applyMessage: Launch error %s.",
+                     object.value("reason").toString().C_STR);
+
+            // NOTE: A sleeping device might cancel while it wakes up so we try again once.
+            if (launches < 2)
+            {
+                launch();
+            }
+            else clearApplication();
 
             return;
         }
@@ -824,7 +838,7 @@ void WChromecastPrivate::onReady(const QString & type, int start, int duration)
     {
         sendLoad();
     }
-    else if (application.isEmpty() && socket->isEncrypted()) launch();
+    else if (launches == 0 && socket->isEncrypted()) launch();
 }
 
 void WChromecastPrivate::onTracks(const QList<WBackendTrack> & tracks, int trackVideo,
