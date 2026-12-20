@@ -223,6 +223,9 @@ void WTorrentEnginePrivate::createSession()
     pack.set_int(settings_pack::connection_speed,      200);
     pack.set_int(settings_pack::torrent_connect_boost, 100);
 
+    // NOTE: libtorrent picks the first pieces at random by default.
+    pack.set_int(settings_pack::initial_picker_threshold, 0);
+
     // NOTE: libtorrent queues the torrents past 3 downloads by default.
     pack.set_int(settings_pack::active_downloads, -1);
     pack.set_int(settings_pack::active_limit,     -1);
@@ -536,7 +539,8 @@ bool WTorrentEnginePrivate::loadResume(WTorrentData * data, const QString & file
 //-------------------------------------------------------------------------------------------------
 
 WTorrentData * WTorrentEnginePrivate::createTorrent(TorrentInfoPointer info,
-                                                    const sha1_hash & hash, const QString & url)
+                                                    const sha1_hash  & hash,
+                                                    const QString    & url, int index)
 {
     WTorrentData * data = new WTorrentData;
 
@@ -657,6 +661,22 @@ WTorrentData * WTorrentEnginePrivate::createTorrent(TorrentInfoPointer info,
     params.flags = torrent_flags::update_subscribe |
                    torrent_flags::auto_managed     |
                    torrent_flags::apply_ip_filter;
+
+    if (index == -1)
+    {
+        std::fill(data->files.begin(), data->files.end(), download_priority_t(1));
+    }
+    else if (index < fileCount)
+    {
+        data->files[index] = download_priority_t(1);
+    }
+
+    // NOTE libtorrent: We set the files before adding the torrent because changing them later
+    //                  resets the priorities of the pieces.
+    params.file_priorities = data->files;
+
+    // NOTE libtorrent: The resume data can have the priorities of another file.
+    params.piece_priorities.clear();
 #endif
 
     session->async_add_torrent(params);
@@ -1048,21 +1068,7 @@ void WTorrentEnginePrivate::addStream(const torrent_handle & handle, WTorrentStr
     //---------------------------------------------------------------------------------------------
     // Deadline
 
-    int current = stream->begin;
-
-    int priority = TORRENTENGINE_PRIORITY_COUNT;
-    int deadline = TORRENTENGINE_PRIORITY_INTERVAL;
-
-    while (priority && current < stream->end)
-    {
-        handle.set_piece_deadline(piece_index_t(current), deadline);
-
-        deadline += TORRENTENGINE_PRIORITY_INTERVAL;
-
-        priority--;
-
-        current++;
-    }
+    updatePriority(handle, &(stream->data->pieces), stream->begin, stream->end);
 
     //---------------------------------------------------------------------------------------------
     // Position
@@ -1251,6 +1257,10 @@ void WTorrentEnginePrivate::updatePriority(const torrent_handle & handle,
         if (pieces->at(current) == false)
         {
             handle.set_piece_deadline(piece_index_t(current), deadline);
+
+            // NOTE libtorrent: Pieces with the same priority are downloaded in any order, so we go
+            //                  from 7 (the highest) to 5.
+            handle.piece_priority(piece_index_t(current), download_priority_t(priority + 4));
 
             deadline += TORRENTENGINE_PRIORITY_INTERVAL;
 
@@ -2664,7 +2674,7 @@ WTorrentEngine::WTorrentEngine(const QString & path, qint64    sizeMax,
                 {
                     TorrentInfoPointer info(file);
 
-                    data = d->createTorrent(info, hash, url);
+                    data = d->createTorrent(info, hash, url, qMax(0, index));
 
                     d->createStream(info, data, torrent, index, mode);
 
@@ -2722,7 +2732,7 @@ WTorrentEngine::WTorrentEngine(const QString & path, qint64    sizeMax,
                 {
                     TorrentInfoPointer info(file);
 
-                    data = d->createTorrent(info, hash, url);
+                    data = d->createTorrent(info, hash, url, index);
 
                     d->createItem(info, data, torrent, index, mode);
 

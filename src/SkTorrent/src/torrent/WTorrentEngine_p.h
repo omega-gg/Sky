@@ -237,7 +237,7 @@ public: // Functions
     bool loadResume(WTorrentData * data, const QString & fileName) const;
 
     WTorrentData * createTorrent(TorrentInfoPointer info, const sha1_hash & hash,
-                                                          const QString   & url);
+                                                          const QString   & url, int index);
 
     void updateTorrent(WTorrentData * data);
     void removeTorrent(WTorrentData * data);
