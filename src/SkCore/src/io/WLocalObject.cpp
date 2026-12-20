@@ -290,7 +290,7 @@ void WLocalObjectPrivate::onSaveTimeout()
 
     timer.stop();
 
-    if (startSave(false) == false)
+    if (saveEnabled == false || startSave(false) == false)
     {
         setSaving(false);
     }

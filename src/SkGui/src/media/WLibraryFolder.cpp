@@ -917,6 +917,9 @@ void WLibraryFolderPrivate::deleteItems()
 
         if (item)
         {
+            // NOTE: Without a parent the item and its children would save on the wrong path.
+            item->setSaveEnabled(false);
+
             item->d_func()->parentFolder = NULL;
 
             item->abortAndDelete();
@@ -1537,6 +1540,9 @@ WLibraryFolder::WLibraryFolder(WLibraryFolderPrivate * p, Type type, WLibraryFol
 
         if (item)
         {
+            // NOTE: Without a parent the item and its children would save on the wrong path.
+            item->setSaveEnabled(false);
+
             item->d_func()->parentFolder = NULL;
 
             item->abortAndDelete();
