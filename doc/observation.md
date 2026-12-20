@@ -108,7 +108,51 @@ have decreasing priorities. Each change is needed: 13.2 s at first, 9.1 s withou
 - **Next file of an open torrent:** no clear change, 3 to 7 s. libtorrent first receives what it
   already requested.
 
+### Slow peer (2026-12-20)
+
+Piece 0 sometimes came after 100 or more pieces. A slow peer that unchokes first gets its first
+blocks, and libtorrent asks another peer for a late block only if that peer has at most 2 s of
+requests queued. With the default `request_queue_time` of 3 s, fast peers usually have more, so
+the block waits for `request_timeout` (10 s in Sky, one block per timeout).
+
+`request_timeout` 5 with `request_queue_time` 1 helped on local peers, with no network delay:
+
+| Average time to piece 0, 4 or 5 runs | 10 and 3 | 5 and 1 |
+|---|---|---|
+| 6 equal peers | 2.5 s | 2.5 s |
+| 1 peer at 10 KB/s | 7.9 s | 7.1 s |
+| 1 peer at 1 KB/s | 16.5 s | 7.5 s |
+| 1 peer at 1 KB/s in a fast swarm | 15.2 s | about 8 s |
+| 3 peers at 1 KB/s of 6 | 25.0 s | 8.2 s |
+
+Each setting alone helped less. More urgent pieces, `whole_pieces_threshold` or no deadlines
+changed nothing.
+
+On the Debian 13.8 netinst and DVD swarms, 20 s per run, the gain isn't proven:
+
+| 17 runs that reached peers | 10 and 3 | 5 and 1 |
+|---|---|---|
+| Runs | 10 | 7 |
+| Piece 0, median | 0.86 s | 0.75 s |
+| Piece 0 after 10 s | 2 (after 209 and 212 pieces) | 0 |
+| First 10 pieces, median | 14.9 s | 12.3 s |
+| Longest stall, average | 8.9 s | 10.1 s |
+| Download speed, average | 6.0 MB/s | 5.9 MB/s |
+
+- **No change:** Sky keeps 10 and 3, too few runs to tell 2 of 10 from 0 of 7.
+- **No peer:** 23 of 40 runs got none, most likely the tracker refusing announces that close
+  together. Runs should be spaced out.
+- **Web seeds:** removed, to measure the peers alone.
+- **HTTPS trackers:** the Ubuntu 26.04.1 torrent got no peer in 30 s with its HTTPS trackers and the
+  DHT. Our libtorrent build has no OpenSSL, not verified as the cause.
+- **`load_torrent_file`:** it fails with "Invalid argument" in our Windows build, where
+  `load_torrent_buffer` works. Sky loads from a buffer.
+
 ### Open points
+
+On a real swarm, the stream stalls for 4 to 16 s on one of the first pieces while the rest comes at
+about 6 MB/s, with both settings. Which peer holds the late block, and why no other peer is asked
+for it, is not known yet.
 
 With 6 peers in TCP only, the start takes about 4 s more than with 1 peer. Sky probably tries uTP
 first, not verified. FFmpeg gave up before the start in 2 runs of the old engine, most likely
