@@ -78,16 +78,46 @@ that only passed its hash check. The bytes sent to the player, compared with the
 
 The buffer also moves inside a piece now, while its blocks are written.
 
+### Start (2026-12-20)
+
+With nothing cached, up to 9 unrelated pieces came before the first ones of the file:
+
+- **Random pieces:** libtorrent picks the first 4 pieces of a torrent at random
+  (`initial_picker_threshold`) and ignores the priorities and the deadlines meanwhile.
+- **File priorities:** a deadline works by raising the priority of its piece. `prioritize_files`
+  ends later, on the disk thread, and resets the priority of every piece.
+- **Order:** pieces with the same priority are downloaded in any order, so the third urgent piece
+  could come before the first one.
+
+The random pick is now off, the file is selected when the torrent is added, and the 3 urgent pieces
+have decreasing priorities. Each change is needed: 13.2 s at first, 9.1 s without the random pick,
+4.6 s with the file selection and 3.5 s with the order.
+
+| Average start | Before | After |
+|---|---|---|
+| 1 peer at 3 MB/s, 4 runs | 13.5 s | 3.6 s |
+| 6 peers sharing 3 MB/s, 5 runs | 17.8 s | 7.9 s |
+| 1 peer with no limit, 4 runs | 1.7 s | 0.9 s |
+
+- **Seeks:** 5.0 to 3.5 s with 1 peer at 3 MB/s, the same in the two other cases.
+- **Data:** no wrong bytes sent to the player, and 6 downloads identical to the source.
+- **Resume data:** it stores the priority of each piece. `createTorrent` clears them, otherwise a
+  cached torrent opened on another file would keep the pieces of the first one.
+- **Local peers:** uTP times out after 1 s on the loopback, then Sky waits 10 s for a peer that is
+  gone. The tests with several peers need seeders in TCP only.
+- **Next file of an open torrent:** no clear change, 3 to 7 s. libtorrent first receives what it
+  already requested.
+
 ### Open points
 
-Seen in these runs, cause not searched: the first start takes 10 to 16 s at 3 MB/s, and FFmpeg
-gave up before it in 2 runs.
+With 6 peers in TCP only, the start takes about 4 s more than with 1 peer. Sky probably tries uTP
+first, not verified. FFmpeg gave up before the start in 2 runs of the old engine, most likely
+because of the zeros.
 
 Read in the code, not measured:
 
 - A resume plays from 0 and then seeks, where FFmpeg can open at the right time.
 - The resume data is only saved when the torrent is removed, so a killed application loses it.
 - The last piece is not urgent at the start, though an MP4 or MKV can have its index there.
-- The file priorities are applied after the deadlines, which can reset them on a first play.
 - The urgent window is 3 pieces whatever their size.
 - The DHT state is not saved between two launches.
