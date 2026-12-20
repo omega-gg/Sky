@@ -541,6 +541,11 @@ else
 
             cp "$Qt"/plugins/multimedia/libffmpegmediaplugin.dylib $deploy/multimedia
 
+            # Qt FFmpeg
+            cp "$Qt"/lib/libav*.??.dylib $deploy
+            cp "$Qt"/lib/libsw*.??.dylib $deploy
+            cp "$Qt"/lib/libsw*.?.dylib  $deploy
+
             cp "$Qt"/plugins/webview/libqtwebview_darwin.dylib $deploy/webview
         fi
 
