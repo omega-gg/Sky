@@ -1128,7 +1128,7 @@ void WFfmpegPlayerPrivate::start(int at)
         at = 0;
     }
 
-    // NOTE: An image has no audio so we show it even when the output is audio only.
+    // NOTE: A still image is shown even when the output is audio only.
     if (output == WAbstractBackend::OutputAudio && image == false)
     {
         if (urlAudio.isEmpty())
