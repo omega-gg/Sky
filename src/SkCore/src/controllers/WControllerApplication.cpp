@@ -33,6 +33,11 @@
 
 #ifndef SK_NO_CONTROLLERAPPLICATION
 
+// C++ includes
+#ifdef Q_OS_UNIX
+#include <clocale>
+#endif
+
 // Qt includes
 #ifndef SK_CONSOLE
 #ifdef QT_4
@@ -257,6 +262,11 @@ void WControllerApplicationPrivate::initApplication(QCoreApplication * applicati
 
     this->type = type;
     this->gui  = gui;
+
+#ifdef Q_OS_UNIX
+    // NOTE unix: Qt applies the system locale but FFmpeg reads numbers with a '.'.
+    setlocale(LC_NUMERIC, "C");
+#endif
 
     //---------------------------------------------------------------------------------------------
     // Controllers - declaration order matters
