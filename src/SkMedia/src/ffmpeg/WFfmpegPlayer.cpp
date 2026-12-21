@@ -1481,9 +1481,15 @@ void WFfmpegPlayerPrivate::runDecode()
         condition.wait(&mutex);
     }
 
-    mutex.unlock();
+    // NOTE: Aborted before ready, a read thread might still be opening the codec.
+    if (ready == false || codecVideo == NULL)
+    {
+        mutex.unlock();
 
-    if (codecVideo == NULL) return;
+        return;
+    }
+
+    mutex.unlock();
 
     // NOTE: The serial whose seek has its frame.
     int serialSeek = -1;
@@ -1645,7 +1651,8 @@ void WFfmpegPlayerPrivate::runVideo()
         condition.wait(&mutex);
     }
 
-    if (codecVideo == NULL) return;
+    // NOTE: Aborted before ready, a read thread might still be opening the codec.
+    if (ready == false || codecVideo == NULL) return;
 
     bool prepared = false;
 
@@ -1816,9 +1823,15 @@ void WFfmpegPlayerPrivate::runAudio()
         condition.wait(&mutex);
     }
 
-    mutex.unlock();
+    // NOTE: Aborted before ready, a read thread might still be opening the codec.
+    if (ready == false || codecAudio == NULL)
+    {
+        mutex.unlock();
 
-    if (codecAudio == NULL) return;
+        return;
+    }
+
+    mutex.unlock();
 
     QAudioDevice device = QMediaDevices::defaultAudioOutput();
 
