@@ -2154,6 +2154,18 @@ void WFfmpegPlayerPrivate::applyReady()
     {
         post(WFfmpegPlayer::EventLengthChanged, (int) (duration / 1000));
     }
+    else
+    {
+        // NOTE: A live source plays from its live point.
+
+        seekVideo = 0;
+        seekAudio = 0;
+
+        foreach (WFfmpegInput * input, inputs)
+        {
+            input->seek = -1;
+        }
+    }
 
     post(WFfmpegPlayer::EventPlaying);
 }
