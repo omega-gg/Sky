@@ -48,6 +48,7 @@ public: // Enums
     {
         RoleName = Qt::UserRole + 1,
         RoleLabel,
+        RoleType,
         RoleCurrent
     };
 

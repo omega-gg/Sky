@@ -132,6 +132,7 @@ void WModelOutputPrivate::itemUpdated(int index)
 
     if      (role == RoleName)    return output->name;
     else if (role == RoleLabel)   return output->label;
+    else if (role == RoleType)    return output->type;
     else if (role == RoleCurrent) return (d->backend->currentOutput() == row);
     else                          return QVariant();
 }
@@ -146,6 +147,7 @@ void WModelOutputPrivate::itemUpdated(int index)
 
     roles.insert(WModelOutput::RoleName,    "name");
     roles.insert(WModelOutput::RoleLabel,   "label");
+    roles.insert(WModelOutput::RoleType,    "type");
     roles.insert(WModelOutput::RoleCurrent, "current");
 
     return roles;
