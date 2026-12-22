@@ -2068,43 +2068,6 @@ QFileInfoList WControllerFile::recursiveEntryInfoList(const QString & path)
     return true;
 }
 
-/* Q_INVOKABLE static */ QStringList WControllerFile::qmlDefines()
-{
-    QStringList list;
-
-#ifdef QT_4
-    list.append("QT_4");
-    list.append("QT_OLD");
-#elif defined(QT_5)
-    list.append("QT_5");
-    list.append("QT_OLD");
-    list.append("QT_NEW");
-#else
-    list.append("QT_6");
-    list.append("QT_NEW");
-#endif
-
-#ifdef Q_OS_WIN
-    list.append("DESKTOP");
-    list.append("WINDOWS");
-#elif defined(Q_OS_MACOS)
-    list.append("DESKTOP");
-    list.append("MAC");
-#elif defined(Q_OS_IOS)
-    list.append("MOBILE");
-    list.append("IOS");
-    list.append("NO_TORRENT");
-#elif defined(Q_OS_ANDROID)
-    list.append("MOBILE");
-    list.append("ANDROID");
-#else
-    list.append("DESKTOP");
-    list.append("LINUX");
-#endif
-
-    return list;
-}
-
 //-------------------------------------------------------------------------------------------------
 // Properties
 //-------------------------------------------------------------------------------------------------

@@ -362,8 +362,6 @@ public: // Static functions
                                      const QString     & fileOutput,
                                      const QStringList & defines = QStringList());
 
-    Q_INVOKABLE static QStringList qmlDefines();
-
 signals:
     void logChanged(const QString & message);
 
