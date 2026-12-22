@@ -98,6 +98,8 @@
 #include <WControllerDeclarative>
 #endif
 #include <WRegExp>
+#include <WZipper>
+#include <WUnzipper>
 
 // 3rdparty includes
 #ifdef SK_CHARSET
@@ -1508,6 +1510,16 @@ void WControllerApplication::processEvents(QEventLoop::ProcessEventsFlags flags,
 /* Q_INVOKABLE static */ QString WControllerApplication::quote(const QString & string)
 {
     return '"' + string + '"';
+}
+
+/* Q_INVOKABLE static */ QString WControllerApplication::compressBase64(const QString & string)
+{
+    return WZipper::compressBase64(string.toUtf8());
+}
+
+/* Q_INVOKABLE static */ QString WControllerApplication::extractBase64(const QString & string)
+{
+    return QString::fromUtf8(WUnzipper::extractBase64(string.toUtf8()));
 }
 
 /* Q_INVOKABLE static */ QString WControllerApplication::tabs(int count, int size)
