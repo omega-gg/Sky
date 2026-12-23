@@ -463,6 +463,10 @@ WControllerApplication::Permission WControllerApplication::checkPermission(const
     {
         string = "android.permission.VIBRATE";
     }
+    else if (id == "notification")
+    {
+        string = "android.permission.POST_NOTIFICATIONS";
+    }
     else return Granted;
 
 #ifdef QT_OLD
