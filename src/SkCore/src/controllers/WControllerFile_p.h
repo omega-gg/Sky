@@ -122,6 +122,8 @@ public: // Variables
     QTimer timerLog;
     QTimer timerWatcher;
 
+    int idJson;
+
     int maxLog;
 
 protected:

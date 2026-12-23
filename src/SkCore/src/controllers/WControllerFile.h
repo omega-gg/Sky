@@ -187,6 +187,12 @@ public: // Interface
 
     WControllerFileReply * startDeleteFile(const QString & path);
 
+    // NOTE: Writes the JSON object 'text' on the write thread with 'values' compressed in base64
+    //       at its end. Returns the id that 'jsonWritten' answers with.
+    Q_INVOKABLE int startWriteJson(const QString     & fileName,
+                                   const QString     & text,
+                                   const QVariantMap & values = QVariantMap());
+
     //---------------------------------------------------------------------------------------------
 
     WControllerFileReply * startWriteFiles(const QStringList       & fileNames,
@@ -364,6 +370,8 @@ public: // Static functions
 
 signals:
     void logChanged(const QString & message);
+
+    void jsonWritten(int id, bool ok, const QString & text, const QVariantMap & datas);
 
     void verbosityChanged();
 

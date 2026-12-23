@@ -31,6 +31,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
+#include <QJsonDocument>
 #include <qtlockedfile>
 #ifndef QT_6
 #include <QTextStream>
@@ -61,6 +62,7 @@
 #include <WCache>
 #include <WThreadActions>
 #include <WRegExp>
+#include <WZipper>
 
 // Private includes
 #include <private/WFileWatcher_p>
@@ -357,6 +359,106 @@ public: // Variables
 }
 
 //=================================================================================================
+// WControllerFileWriteJson and WControllerFileWriteJsonReply
+//=================================================================================================
+
+class WControllerFileWriteJson : public WAbstractThreadAction
+{
+    Q_OBJECT
+
+protected: // WAbstractThreadAction reimplementation
+    /* virtual */ WAbstractThreadReply * createReply() const;
+
+protected: // WAbstractThreadAction implementation
+    /* virtual */ bool run();
+
+public: // Variables
+    int id;
+
+    QString fileName;
+    QString text;
+
+    QVariantMap values;
+};
+
+class WControllerFileWriteJsonReply : public WAbstractThreadReply
+{
+    Q_OBJECT
+
+protected: // WAbstractThreadReply reimplementation
+    /* virtual */ void onCompleted(bool ok);
+
+signals:
+    void complete(int id, bool ok, const QString & text, const QVariantMap & datas);
+
+public: // Variables
+    int id;
+
+    QString text;
+
+    QVariantMap datas;
+};
+
+/* virtual */ WAbstractThreadReply * WControllerFileWriteJson::createReply() const
+{
+    return new WControllerFileWriteJsonReply;
+}
+
+/* virtual */ bool WControllerFileWriteJson::run()
+{
+    WControllerFileWriteJsonReply * reply = qobject_cast<WControllerFileWriteJsonReply *>
+                                            (this->reply());
+
+    reply->id = id;
+
+    if (values.isEmpty())
+    {
+        reply->text = text;
+
+        return WControllerFile::writeFile(fileName, text.toUtf8());
+    }
+
+    int index = text.lastIndexOf('}');
+
+    if (index < 1)
+    {
+        qWarning("WControllerFileWriteJson::run: The text is not a JSON object.");
+
+        return false;
+    }
+
+    QString string = text.left(index).trimmed();
+
+    QMapIterator<QString, QVariant> i(values);
+
+    while (i.hasNext())
+    {
+        i.next();
+
+        QByteArray json = QJsonDocument::fromVariant(i.value()).toJson(QJsonDocument::Compact);
+
+        QString data = WZipper::compressBase64(json);
+
+        reply->datas.insert(i.key(), data);
+
+        if (string.endsWith('{') == false) string.append(',');
+
+        string.append("\n    \"" + i.key() + "\": \"" + data + '"');
+    }
+
+    string.append("\n}");
+
+    reply->text = string;
+
+    return WControllerFile::writeFile(fileName, string.toUtf8());
+}
+
+/* virtual */ void WControllerFileWriteJsonReply::onCompleted(bool ok)
+{
+    emit complete(id, ok, text, datas);
+}
+
+//=================================================================================================
 // WControllerFileReply
 //=================================================================================================
 
@@ -388,6 +490,8 @@ void WControllerFilePrivate::init()
     pathLog = "log.txt";
 
     cache = NULL;
+
+    idJson = 0;
 
     maxLog = CONTROLLERFILE_LOG_MAX;
 }
@@ -1046,6 +1150,30 @@ WControllerFileReply * WControllerFile::startCopyFile(const QString & fileName,
 WControllerFileReply * WControllerFile::startDeleteFile(const QString & path)
 {
     return startDeleteFiles(QStringList() << path);
+}
+
+/* Q_INVOKABLE */ int WControllerFile::startWriteJson(const QString     & fileName,
+                                                      const QString     & text,
+                                                      const QVariantMap & values)
+{
+    Q_D(WControllerFile);
+
+    int id = d->idJson++;
+
+    WControllerFileWriteJson * action = new WControllerFileWriteJson;
+
+    action->id = id;
+
+    action->fileName = fileName;
+    action->text     = text;
+    action->values   = values;
+
+    WAbstractThreadReply * reply = startWriteAction(action);
+
+    connect(reply, SIGNAL(complete   (int, bool, const QString &, const QVariantMap &)),
+            this,  SIGNAL(jsonWritten(int, bool, const QString &, const QVariantMap &)));
+
+    return id;
 }
 
 //-------------------------------------------------------------------------------------------------
