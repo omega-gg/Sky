@@ -29,6 +29,9 @@
 #ifdef QT_4
 #include <QStringList>
 #endif
+#ifdef QT_OLD
+#include <QVariantMap>
+#endif
 
 // Sk includes
 #include <WController>
