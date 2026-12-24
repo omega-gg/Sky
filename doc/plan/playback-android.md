@@ -139,8 +139,8 @@ freezes the process a few seconds after Home, so the download stalls.
   Android 15 limits to 6 hours a day: `onTimeout` stops the service.
 - The manifest declares the service with `foregroundServiceType="dataSync"`, and the
   `FOREGROUND_SERVICE_DATA_SYNC` permission.
-- Android 13 hides the notification without `POST_NOTIFICATIONS`, which MotionMonkey does not
-  request. The service runs all the same: only the progress does not show.
+- Android 13 hides the notification without `POST_NOTIFICATIONS`: the application declares it and
+  calls `sk.checkPermission("notification")`. When refused, the service runs all the same.
 - MotionMonkey `content/PanelDownloads.qml`: `pUpdateDownload()` shows the service while a
   download runs, from `onIsActiveChanged` and `onProgressChanged`.
 
