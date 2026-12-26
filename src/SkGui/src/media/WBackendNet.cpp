@@ -36,9 +36,6 @@
 // Sk includes
 #include <WControllerApplication>
 #include <WControllerFile>
-#if defined(QT_NEW) && defined(SK_NO_QML) == false
-#include <WControllerDeclarative>
-#endif
 #include <WControllerNetwork>
 #include <WControllerPlaylist>
 #include <WBackendLoader>
@@ -508,7 +505,7 @@ void WBackendNetPrivate::init()
     Q_Q(WBackendNet);
 
     // NOTE Qt5: We must enforce CppOwnership for backends. Otherwise they get destroyed too early.
-    wControllerDeclarative->engine()->setObjectOwnership(q, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(q, QQmlEngine::CppOwnership);
 #endif
 }
 
