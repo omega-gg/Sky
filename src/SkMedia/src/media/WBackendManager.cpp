@@ -259,22 +259,19 @@ void WBackendManagerPrivate::loadMedia()
 
     WAbstractBackend::SourceMode mode = q->getMode();
 
-    // NOTE: We remove the 't' fragment to ensure that caching is working.
-    QString url = WControllerNetwork::removeFragmentValue(source, "t");
-
 #ifdef SK_VLC
     // NOTE: When using Chromecast for video we want to increase source compatibility.
     if (outputData.type == WAbstractBackend::OutputChromecast
         &&
         mode != WAbstractBackend::SourceAudio)
     {
-         reply = wControllerMedia->getMedia(url, q, WAbstractBackend::SourceSafe, currentTime);
+         reply = wControllerMedia->getMedia(source, q, WAbstractBackend::SourceSafe, currentTime);
     }
-    else reply = wControllerMedia->getMedia(url, q, mode, currentTime);
+    else reply = wControllerMedia->getMedia(source, q, mode, currentTime);
 #else
     // NOTE: The FFmpeg relay takes separate video and audio and transcodes what the device can't
     //       decode, so a Chromecast gets the same sources as the player.
-    reply = wControllerMedia->getMedia(url, q, mode, currentTime);
+    reply = wControllerMedia->getMedia(source, q, mode, currentTime);
 #endif
 }
 

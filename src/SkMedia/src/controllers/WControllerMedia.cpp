@@ -3109,7 +3109,10 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
     if (parent) reply = new WMediaReply(parent);
     else        reply = new WMediaReply(this);
 
-    reply->_url = url;
+    // NOTE: We remove the 't' fragment to ensure that caching is working.
+    QString urlBase = WControllerNetwork::removeFragmentValue(url, "t");
+
+    reply->_url = urlBase;
 
     reply->_mode = mode;
 
@@ -3132,7 +3135,7 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
 
     d->updateSources();
 
-    WPrivateMediaSource * source = d->getSource(url);
+    WPrivateMediaSource * source = d->getSource(urlBase);
 
     if (source)
     {
@@ -3142,8 +3145,8 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
         {
             qDebug("MEDIA CACHED");
 
-            d->urls.removeOne(url);
-            d->urls.append   (url);
+            d->urls.removeOne(urlBase);
+            d->urls.append   (urlBase);
 
             reply->_urlSource = slice->urlSource;
 
@@ -3202,6 +3205,9 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
 {
     Q_D(WControllerMedia);
 
+    // NOTE: This has to match the url in getMedia.
+    QString urlBase = WControllerNetwork::removeFragmentValue(url, "t");
+
     QList<WMediaReply *> replies;
 
     QHashIterator<WRemoteData *, WPrivateMediaData *> i(d->jobs);
@@ -3212,7 +3218,7 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
 
         foreach (WMediaReply * reply, i.value()->replies)
         {
-            if (reply->_url == url)
+            if (reply->_url == urlBase)
             {
                 replies.append(reply);
             }
@@ -3227,7 +3233,7 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
 
         foreach (WMediaReply * reply, j.value()->replies)
         {
-            if (reply->_url == url)
+            if (reply->_url == urlBase)
             {
                 replies.append(reply);
             }
@@ -3239,7 +3245,7 @@ WMediaReply * WControllerMedia::getMedia(const QString              & url,
         delete reply;
     }
 
-    d->sources.remove(url);
+    d->sources.remove(urlBase);
 }
 
 /* Q_INVOKABLE */ void WControllerMedia::clearMedias()
