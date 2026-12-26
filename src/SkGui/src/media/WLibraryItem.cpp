@@ -24,6 +24,11 @@
 
 #ifndef SK_NO_LIBRARYITEM
 
+// Qt includes
+#if defined(QT_NEW) && defined(SK_NO_QML) == false
+#include <QQmlEngine>
+#endif
+
 // Sk includes
 #include <WControllerPlaylist>
 #include <WTabTrack>
@@ -59,6 +64,13 @@ void WLibraryItemPrivate::init(WLibraryItem::Type type)
     parentFolder = NULL;
 
     stateQuery = WLocalObject::Loaded;
+
+#if defined(QT_NEW) && defined(SK_NO_QML) == false
+    Q_Q(WLibraryItem);
+
+    // NOTE Qt5: We must enforce CppOwnership for items. Otherwise they get destroyed too early.
+    QQmlEngine::setObjectOwnership(q, QQmlEngine::CppOwnership);
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
