@@ -250,8 +250,6 @@ void WLocalObjectPrivate::setLockCount(int count)
 
     lockCount = count;
 
-    if (count) toDelete = false;
-
     emit q->lockCountChanged();
 
     updateLock();
@@ -448,7 +446,14 @@ WLocalObject::WLocalObject(WLocalObjectPrivate * p, QObject * parent)
 
 /* Q_INVOKABLE */ void WLocalObject::addDeleteLock()
 {
-    Q_D(WLocalObject); d->setLockCount(d->lockCount + 1);
+    Q_D(WLocalObject);
+
+    // NOTE: When the object is about to be deleted we take it over instead of adding a lock.
+    if (d->toDelete)
+    {
+        d->toDelete = false;
+    }
+    else d->setLockCount(d->lockCount + 1);
 }
 
 /* Q_INVOKABLE */ void WLocalObject::clearDeleteLock()
