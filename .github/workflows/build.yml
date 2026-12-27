@@ -1,0 +1,204 @@
+# NOTE: The jobs of .azure-pipelines.yml, on GitHub Actions, with the same steps. The packages of
+#       every build go to the 'build' release, with the build number in their name.
+
+name: build
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+
+#--------------------------------------------------------------------------------------------------
+# Release
+#--------------------------------------------------------------------------------------------------
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+    - run: |
+        gh release view build || gh release create build --prerelease --title build --notes ""
+
+#--------------------------------------------------------------------------------------------------
+# Windows
+#--------------------------------------------------------------------------------------------------
+
+  win32_qt5:
+    needs: release
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh win32 all
+        cd deploy
+        7z a ../Sky-win32-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-win32-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  win64_qt5:
+    needs: release
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh win64 all
+        cd deploy
+        7z a ../Sky-win64-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-win64-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  win64_qt6:
+    needs: release
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh build.sh win64 all
+        cd deploy
+        7z a ../Sky-win64-qt6-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-win64-qt6-$GITHUB_RUN_NUMBER.zip --clobber
+
+#--------------------------------------------------------------------------------------------------
+# macOS
+#--------------------------------------------------------------------------------------------------
+
+  macOS_qt5:
+    needs: release
+    runs-on: macos-15-intel
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh macOS all
+        cd deploy
+        zip -rqy ../Sky-macOS-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-macOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  macOS_qt6:
+    needs: release
+    runs-on: macos-15-intel
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh build.sh macOS all
+        cd deploy
+        zip -rqy ../Sky-macOS-qt6-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-macOS-qt6-$GITHUB_RUN_NUMBER.zip --clobber
+
+#--------------------------------------------------------------------------------------------------
+# iOS
+#--------------------------------------------------------------------------------------------------
+
+  iOS_qt5:
+    needs: release
+    runs-on: macos-15-intel
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh iOS all
+        cd deploy
+        zip -rqy ../Sky-iOS-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-iOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  iOS_qt6:
+    needs: release
+    runs-on: macos-15-intel
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh build.sh iOS all
+        cd deploy
+        zip -rqy ../Sky-iOS-qt6-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-iOS-qt6-$GITHUB_RUN_NUMBER.zip --clobber
+
+#--------------------------------------------------------------------------------------------------
+# Linux
+#--------------------------------------------------------------------------------------------------
+
+  linux32_qt5:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    # NOTE: i386 DNS resolution fails under the default seccomp profile.
+    - run: |
+        docker run -d --name ubuntu --security-opt seccomp=unconfined -v $PWD:/Sky i386/ubuntu:20.04 tail -f /dev/null
+        docker exec -t ubuntu bash -c "set -e;
+                                       cd /Sky;
+                                       apt-get update;
+                                       apt-get -y install sudo curl zip git;
+                                       sh environment.sh qt5;
+                                       sh build.sh linux all;
+                                       cd deploy;
+                                       zip -rqy ../Sky-linux32-qt5-$GITHUB_RUN_NUMBER.zip *"
+        gh release upload build Sky-linux32-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  linux64_qt5:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh linux all
+        cd deploy
+        zip -rqy ../Sky-linux64-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-linux64-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+#--------------------------------------------------------------------------------------------------
+
+  linux64_qt6:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh build.sh linux all
+        cd deploy
+        zip -rqy ../Sky-linux64-qt6-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-linux64-qt6-$GITHUB_RUN_NUMBER.zip --clobber
+
+#--------------------------------------------------------------------------------------------------
+# Android
+#--------------------------------------------------------------------------------------------------
+
+  android_qt5:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt5
+        sh build.sh android all
+        cd deploy
+        zip -rqy ../Sky-android-qt5-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-android-qt5-$GITHUB_RUN_NUMBER.zip --clobber
+
+  android_qt6:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh build.sh android all
+        cd deploy
+        zip -rqy ../Sky-android-qt6-$GITHUB_RUN_NUMBER.zip *
+        gh release upload build ../Sky-android-qt6-$GITHUB_RUN_NUMBER.zip --clobber
