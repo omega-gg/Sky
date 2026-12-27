@@ -190,11 +190,13 @@ public: // Interface
 
     WControllerFileReply * startDeleteFile(const QString & path);
 
+#if defined(SK_CONSOLE) == false && defined(QT_NEW)
     // NOTE: Writes the JSON object 'text' on the write thread with 'values' compressed in base64
     //       at its end. Returns the id that 'jsonWritten' answers with.
     Q_INVOKABLE int startWriteJson(const QString     & fileName,
                                    const QString     & text,
                                    const QVariantMap & values = QVariantMap());
+#endif
 
     //---------------------------------------------------------------------------------------------
 

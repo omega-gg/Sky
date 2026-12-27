@@ -1516,6 +1516,8 @@ void WControllerApplication::processEvents(QEventLoop::ProcessEventsFlags flags,
     return '"' + string + '"';
 }
 
+#ifndef SK_CONSOLE
+
 /* Q_INVOKABLE static */ QString WControllerApplication::compressBase64(const QString & string)
 {
     return WZipper::compressBase64(string.toUtf8());
@@ -1525,6 +1527,8 @@ void WControllerApplication::processEvents(QEventLoop::ProcessEventsFlags flags,
 {
     return QString::fromUtf8(WUnzipper::extractBase64(string.toUtf8()));
 }
+
+#endif
 
 /* Q_INVOKABLE static */ QString WControllerApplication::tabs(int count, int size)
 {

@@ -31,7 +31,6 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
-#include <QJsonDocument>
 #include <qtlockedfile>
 #ifndef QT_6
 #include <QTextStream>
@@ -39,6 +38,7 @@
 #ifdef QT_4
 #include <QDesktopServices>
 #else
+#include <QJsonDocument>
 #include <QStandardPaths>
 #endif
 #if defined(SK_CONSOLE) == false && defined(QT_6)
@@ -358,6 +358,8 @@ public: // Variables
     return true;
 }
 
+#if defined(SK_CONSOLE) == false && defined(QT_NEW)
+
 //=================================================================================================
 // WControllerFileWriteJson and WControllerFileWriteJsonReply
 //=================================================================================================
@@ -457,6 +459,8 @@ public: // Variables
 {
     emit complete(id, ok, text, datas);
 }
+
+#endif
 
 //=================================================================================================
 // WControllerFileReply
@@ -1152,6 +1156,8 @@ WControllerFileReply * WControllerFile::startDeleteFile(const QString & path)
     return startDeleteFiles(QStringList() << path);
 }
 
+#if defined(SK_CONSOLE) == false && defined(QT_NEW)
+
 /* Q_INVOKABLE */ int WControllerFile::startWriteJson(const QString     & fileName,
                                                       const QString     & text,
                                                       const QVariantMap & values)
@@ -1175,6 +1181,8 @@ WControllerFileReply * WControllerFile::startDeleteFile(const QString & path)
 
     return id;
 }
+
+#endif
 
 //-------------------------------------------------------------------------------------------------
 

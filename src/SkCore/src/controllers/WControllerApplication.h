@@ -354,8 +354,10 @@ public: // Static functions
     Q_INVOKABLE static QString capitalize(const QString & string);
     Q_INVOKABLE static QString quote     (const QString & string);
 
+#ifndef SK_CONSOLE
     Q_INVOKABLE static QString compressBase64(const QString & string);
     Q_INVOKABLE static QString extractBase64 (const QString & string);
+#endif
 
     Q_INVOKABLE static QString tabs(int count, int size = 4);
 
