@@ -35,7 +35,10 @@
 #endif
 // NOTE libtorrent: This matches our webtorrent=off build.
 #define TORRENT_USE_RTC 0
+#ifndef Q_MOC_RUN
+// NOTE Qt4: moc does not support the nested namespaces of libtorrent.
 #include <libtorrent/session.hpp>
+#endif
 
 // Sk includes
 #include <WControllerTorrent>
