@@ -107,7 +107,7 @@ jobs:
 
   macOS_qt6:
     needs: release
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
     - run: |
@@ -136,7 +136,7 @@ jobs:
 
   iOS_qt6:
     needs: release
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
     - run: |
