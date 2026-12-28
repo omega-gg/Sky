@@ -68,7 +68,8 @@ checkCoverage()
 
         gcovr --root . --filter "src/$module/src/" --exclude ".*/3rdparty/.*" \
               --fail-under-function $functions --fail-under-line $lines \
-              --txt --html-details build/coverage/$module/index.html build/src/$module
+              --txt --txt-summary \
+              --html-details build/coverage/$module/index.html build/src/$module
 
     done < test/coverage.tsv
 }
