@@ -1,0 +1,204 @@
+# VBML 1.0.6
+#--------------------------------------------------------------------------------------------------
+# Properties
+#--------------------------------------------------------------------------------------------------
+
+type: backend
+
+origin: http://a.gg/backend.vbml
+
+api: 1.0.6
+
+version: 1.0.0
+
+search: tracks
+
+title: Backend
+
+host: a.gg
+
+cover: /cover/backend.png
+
+hub: http://a.gg/hub
+
+items:
+    playlist:
+        title: Tracks
+    folder:
+        label: channels
+
+account:
+    url: http://a.gg/account
+    feeds: |
+        Feed A
+        Feed B
+    playlists: |
+        Playlist A
+
+validate: ^a.gg
+
+#--------------------------------------------------------------------------------------------------
+# Interface
+#--------------------------------------------------------------------------------------------------
+
+TRACK_ID: |
+    RETURN (URL_VALUE url 'track')
+
+TRACK_OUTPUT: |
+    RETURN (URL_VALUE url 'output')
+
+PLAYLIST_INFO: |
+    SET id (URL_VALUE url 'list')
+    IF (EQUAL (LENGTH id) 0)
+        RETURN false
+    FI
+    SET type (URL_VALUE url 'type')
+    RETURN true
+
+URL_TRACK: |
+    RETURN (APPEND 'http://a.gg?track=' id)
+
+URL_PLAYLIST: |
+    RETURN (APPEND 'http://a.gg?type=' type '&list=' id)
+
+#--------------------------------------------------------------------------------------------------
+# Queries
+#--------------------------------------------------------------------------------------------------
+
+QUERY_SOURCE: |
+    SET type 'web'
+    SET backend 'other'
+    SET url (APPEND url '/' mode)
+    SET id 1
+    SET queryData global
+    SET queryMethod 'post'
+    SET header 'header'
+    SET body 'body'
+    SET clearItems true
+    SET cookies true
+    SET skipError true
+    SET maxHost 2
+    SET delay 3
+    SET timeout 4
+    RETURN true
+
+QUERY_TRACK: |
+    SET url (APPEND url '/track')
+    RETURN (START_WITH url 'http')
+
+QUERY_PLAYLIST: |
+    SET url (APPEND url '/playlist')
+    RETURN true
+
+QUERY_FOLDER: |
+    SET url (APPEND url '/folder')
+    RETURN true
+
+QUERY_ITEM: |
+    SET url (APPEND url '/item')
+    RETURN true
+
+CREATE_QUERY: |
+    SET type 'account'
+    SET url (JOIN (LIST 'http://a.gg' method label q t) '/')
+    SET queryData account
+
+#--------------------------------------------------------------------------------------------------
+# Extract
+#--------------------------------------------------------------------------------------------------
+
+EXTRACT_SOURCE: |
+    HASH_SET medias '720' data
+    HASH_SET medias '1080' url
+    HASH_SET audios 'default' cookie
+    # NOTE: The second chapter and the second subtitle are invalid.
+    HASH_SET hash 'time' '01:02'
+    HASH_SET hash 'title' 'chapter'
+    LIST_APPEND chapters hash
+    HASH_SET hash 'time' '0:0:0:0'
+    LIST_APPEND chapters hash
+    HASH_SET hash 'source' 'subtitle.srt'
+    LIST_APPEND subtitles hash
+    LIST_APPEND subtitles (HASH_GET hash 'none')
+    SET options 'a' 'b'
+    IF (EQUAL queryData 'expiry')
+        SET expiry 1000
+    FI
+    HASH_SET query 'url' 'http://a.gg/next'
+    HASH_SET query 'type' 'torrent'
+    HASH_SET query 'backend' 'other'
+    HASH_SET query 'clearItems' true
+    HASH_SET query 'maxHost' 2
+    HASH_SET query 'timeout' 4
+    SET next query
+    SET global 'source'
+    SET reload true
+
+EXTRACT_TRACK: |
+    IF (EQUAL (LENGTH data) 0)
+        SET valid false
+        RETURN
+    FI
+    SET cache 'cache'
+    SET type 'live'
+    SET state 'cover'
+    SET source url
+    SET title data
+    SET cover 'cover'
+    SET author 'author'
+    SET feed 'feed'
+    SET duration 1000
+    SET date 1000
+    SET global 'track'
+
+EXTRACT_PLAYLIST: |
+    SET title data
+    SET cover 'cover'
+    HASH_SET track 'source' 'http://a.gg/a'
+    LIST_APPEND tracks track
+    HASH_SET track 'type' 'live'
+    HASH_SET track 'state' 'default'
+    HASH_SET track 'title' 'title'
+    HASH_SET track 'cover' 'cover'
+    HASH_SET track 'author' 'author'
+    HASH_SET track 'feed' 'feed'
+    HASH_SET track 'duration' 1000
+    HASH_SET track 'date' 1000
+    LIST_APPEND tracks track
+    SET currentIndex 1
+    SET clearDuplicate true
+    HASH_SET query 'url' 'http://a.gg/a'
+    LIST_APPEND next query
+    HASH_SET query 'url' 'http://a.gg/b'
+    LIST_APPEND next query
+    SET global 'playlist'
+
+EXTRACT_FOLDER: |
+    SET title data
+    SET cover 'cover'
+    FOREACH (LIST 'folder' 'folderSearch' 'playlist' 'feed' 'item') type
+        HASH_SET item 'type' type
+        HASH_SET item 'source' url
+        HASH_SET item 'title' 'title'
+        HASH_SET item 'cover' 'cover'
+        HASH_SET item 'label' 'label'
+        LIST_APPEND items item
+        HASH_SET item 'state' 'default'
+    END
+    SET clearDuplicate true
+    SET scanItems true
+    SET global 'folder'
+
+EXTRACT_ITEM: |
+    SET itemData data
+    SET extension 'txt'
+    SET global 'item'
+
+EXTRACT_ACCOUNT: |
+    SET account (LIST_GET (LIST account data) 1)
+    SET error 'error'
+    SET next 'next'
+    SET expiry 1000
+
+QUERY_FAILED: |
+    PRINT url

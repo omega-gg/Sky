@@ -114,8 +114,9 @@ To keep the instruction counts stable:
      fixed), threads, `WControllerApplication`;
    - network: `WControllerDownload`, `WLoaderNetwork`, `WBroadcastClient` and
      `WBroadcastServer`, against a local `QTcpServer` on `127.0.0.1`.
-3. **SkBackend**: `WBackendUniversal` and `WBackendIndex` with small VBML files in the test
-   folder, the other backends with saved replies.
+3. **SkBackend**: `WBackendUniversal` with a small VBML file in the test folder, `WBackendIndex`
+   and its updates against the local server, `WBackendCache`. The backends of each website are
+   not built anymore, so they have no tests.
 4. **SkGui**: `WControllerPlaylist`, then `media`, `models`, `io`, `image`, `kernel`, and last
    `declarative` and `graphicsview`, with `QT_QPA_PLATFORM=offscreen`.
 5. **SkMedia**, **SkTorrent**, **SkBarcode**, **SkMultimedia**: what works without playback, a

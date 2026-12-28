@@ -1,3 +1,4 @@
 TEMPLATE = subdirs
 
-SUBDIRS = SkCore
+SUBDIRS = SkCore \
+          SkBackend
