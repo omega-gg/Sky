@@ -18,7 +18,8 @@ runTests()
 {
     for path in test/Sk*; do
 
-        build/$1/Test${path#test/Sk}
+        # NOTE: The benchmarks run once, we only measure them in runBenchmarks.
+        build/$1/Test${path#test/Sk} -iterations 1
     done
 }
 
