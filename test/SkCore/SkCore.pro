@@ -6,7 +6,8 @@ QT += qml network xml
 
 greaterThan(QT_MAJOR_VERSION, 5): QT += core5compat
 
-SOURCES += TestControllerXml.cpp \
+SOURCES += TestControllerApplication.cpp \
+           TestControllerXml.cpp \
            TestListId.cpp \
            TestRegExp.cpp \
            TestYamlReader.cpp
