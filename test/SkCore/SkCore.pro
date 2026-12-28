@@ -11,8 +11,12 @@ SOURCES += TestCache.cpp \
            TestControllerFile.cpp \
            TestControllerNetwork.cpp \
            TestControllerXml.cpp \
+           TestCrypter.cpp \
+           TestFileWatcher.cpp \
            TestListId.cpp \
+           TestLocalObject.cpp \
            TestRegExp.cpp \
+           TestThreadActions.cpp \
            TestUnzipper.cpp \
            TestYamlReader.cpp \
            TestZipper.cpp
