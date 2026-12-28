@@ -178,8 +178,6 @@ public: // Interface
 
     Q_INVOKABLE void applyMethod(QMetaMethod * method);
 
-    Q_INVOKABLE void abortAndDelete(const QObject * receiver);
-
 protected: // Functions
     virtual WBackendNetQuery getQuery(const QString & url, int index) const; // {}
 

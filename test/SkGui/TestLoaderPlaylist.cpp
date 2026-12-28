@@ -57,7 +57,10 @@ private slots:
 
     void suggest         ();
     void suggestHistory  ();
+    void suggestUpdates  ();
     void suggestLoading  ();
+    void suggestRemove   ();
+    void suggestStop     ();
     void suggestDestroyed();
 
     void recent         ();
@@ -135,10 +138,6 @@ void TestLoaderPlaylist::init()
     _server = new TestServer;
     _loader = new TestLoader(_server->url(""));
 
-    // FIXME: The backend has to exist already. When a loader stops while its reply waits for a
-    //        backend, the reply gets deleted and we crash.
-    _loader->get("test");
-
     _folder = new WLibraryFolder;
 
     _folder->addNewItem(WLibraryItem::Playlist);
@@ -184,8 +183,8 @@ void TestLoaderPlaylist::running()
 
     QCOMPARE(spy.count(), 2);
 
-    // FIXME: This crashes when the playlist is not the current one.
-    //loader->reload();
+    // NOTE: This does nothing when the loader is stopped.
+    loader->reload();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -224,8 +223,6 @@ void TestLoaderPlaylist::suggest()
     loader->stop();
 }
 
-// FIXME: We have to wait between two updates. When the second one comes before the reply of the
-//        first one, the loader handles both and crashes.
 void TestLoaderPlaylist::suggestHistory()
 {
     addRelated("/related/tracks/a", "a1 a2");
@@ -296,6 +293,39 @@ void TestLoaderPlaylist::suggestHistory()
     QTRY_VERIFY(_playlist->queryIsLoaded());
 }
 
+void TestLoaderPlaylist::suggestUpdates()
+{
+    addRelated("/related/tracks/a", "a1");
+    addRelated("/related/tracks/b", "b1");
+    addRelated("/related/tracks/c", "c1");
+
+    // NOTE: The reply doesn't have to wait for the backend.
+    _loader->get("test");
+
+    _history->addSource("http://test.gg/track/a");
+
+    WLoaderSuggest * loader = new WLoaderSuggest(_folder, _folder->idAt(0));
+
+    loader->setHistory(_history);
+
+    loader->start();
+
+    // NOTE: The history changes when the previous reply is done, but not handled yet.
+    QTest::qSleep(20);
+
+    _history->addSource("http://test.gg/track/b");
+
+    QTest::qSleep(20);
+
+    _history->addSource("http://test.gg/track/c");
+
+    QTRY_COMPARE(text(), QString("a1 b1 c1"));
+
+    QTRY_VERIFY(_playlist->queryIsLoaded());
+
+    QCOMPARE(_server->requests.count(), 3);
+}
+
 void TestLoaderPlaylist::suggestLoading()
 {
     addRelated("/related/tracks/b", "b1");
@@ -324,8 +354,62 @@ void TestLoaderPlaylist::suggestLoading()
     QTRY_VERIFY(_playlist->queryIsLoaded());
 
     QCOMPARE(text(), QString("c1 a1 b1"));
+}
 
-    // FIXME: Removing a track from the history while we are loading it crashes.
+void TestLoaderPlaylist::suggestRemove()
+{
+    addRelated("/related/tracks/b", "b1");
+
+    _history->addSources("http://test.gg/track/a\nhttp://test.gg/track/b");
+
+    WLoaderSuggest * loader = new WLoaderSuggest(_folder, _folder->idAt(0));
+
+    loader->setHistory(_history);
+
+    loader->start();
+
+    QTRY_COMPARE(text(), QString("b1"));
+
+    QVERIFY(_playlist->queryIsLoading());
+
+    // NOTE: We remove the first track while we are loading it.
+    _history->removeTrack(0);
+
+    QTRY_VERIFY(_playlist->queryIsLoaded());
+
+    addRelated("/related/tracks/a", "a1");
+
+    QTest::qWait(20);
+
+    QCOMPARE(text(), QString("b1"));
+}
+
+void TestLoaderPlaylist::suggestStop()
+{
+    for (int i = 0; i < 10; i++)
+    {
+        _history->addSource("http://late.gg/track/" + QString::number(i));
+    }
+
+    WLoaderSuggest * loader = new WLoaderSuggest(_folder, _folder->idAt(0));
+
+    loader->setHistory(_history);
+
+    loader->start();
+
+    // NOTE: The loader stops while its reply waits for the backend.
+    QTest::qSleep(20);
+
+    loader->stop();
+
+    QTest::qWait(20);
+
+    QCOMPARE(_server->requests.count(), 0);
+
+    // FIXME: The playlist stays in the loading state, so the loader can't start on it again.
+    QEXPECT_FAIL("", "Loading state", Continue);
+
+    QVERIFY(_playlist->queryIsLoaded());
 }
 
 void TestLoaderPlaylist::suggestDestroyed()

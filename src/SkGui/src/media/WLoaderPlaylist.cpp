@@ -259,7 +259,12 @@ void WLoaderPlaylist::applyActions(const WLoaderPlaylistData & data)
         }
         else // if (type == Remove)
         {
-            d->nodes.removeAt(action.index);
+            int index = action.index;
+
+            // NOTE: The node might be loading.
+            d->jobs.remove(d->jobs.key(&(d->nodes[index])));
+
+            d->nodes.removeAt(index);
         }
     }
 
@@ -446,6 +451,8 @@ void WLoaderPlaylist::clearQueries()
 void WLoaderPlaylist::clearTracks()
 {
     Q_D(WLoaderPlaylist);
+
+    if (d->item == NULL) return;
 
     WPlaylist * playlist = d->item->toPlaylist();
 
@@ -665,14 +672,6 @@ void WLoaderPlaylist::setRunning(bool running)
     data.sources = list;
 
     emit loaded(data);
-}
-
-/* Q_INVOKABLE */ void WLoaderPlaylistReply::abortAndDelete(const QObject * receiver)
-{
-    disconnect(this,     SIGNAL(loaded(const WLoaderPlaylistData &)),
-               receiver, SLOT(onLoaded(const WLoaderPlaylistData &)));
-
-    deleteLater();
 }
 
 /* Q_INVOKABLE */ void WLoaderPlaylistReply::applyMethod(QMetaMethod * method)

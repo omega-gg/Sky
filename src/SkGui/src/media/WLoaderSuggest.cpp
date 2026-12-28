@@ -112,8 +112,6 @@ void WLoaderSuggestPrivate::updateSources()
 
     q->setQueryLoading(true);
 
-    if (reply) reply->abortAndDelete(q);
-
     QStringList titles;
 
     QStringList urls = getSourcesInput(titles);
@@ -135,12 +133,7 @@ void WLoaderSuggestPrivate::clearQueries()
 {
     Q_Q(WLoaderSuggest);
 
-    if (reply)
-    {
-        reply->abortAndDelete(q);
-
-        reply = NULL;
-    }
+    reply = NULL;
 
     q->clearQueries();
 }
@@ -250,7 +243,12 @@ void WLoaderSuggestPrivate::onLoaded(const WLoaderPlaylistData & data)
 {
     Q_Q(WLoaderSuggest);
 
-    reply->deleteLater();
+    QObject * sender = q->sender();
+
+    sender->deleteLater();
+
+    // NOTE: We skip the replies that were replaced or cancelled.
+    if (sender != reply) return;
 
     reply = NULL;
 

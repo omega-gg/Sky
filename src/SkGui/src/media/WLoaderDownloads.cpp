@@ -106,8 +106,6 @@ void WLoaderDownloadsPrivate::updateSources()
 
     q->setQueryLoading(true);
 
-    if (reply) reply->abortAndDelete(q);
-
     reply = new WLoaderDownloadsReply;
 
     QObject::connect(reply, SIGNAL(loaded(const WLoaderPlaylistData &)),
@@ -124,12 +122,7 @@ void WLoaderDownloadsPrivate::clearQueries()
 {
     Q_Q(WLoaderDownloads);
 
-    if (reply)
-    {
-        reply->abortAndDelete(q);
-
-        reply = NULL;
-    }
+    reply = NULL;
 
     q->clearQueries();
 }
@@ -142,7 +135,12 @@ void WLoaderDownloadsPrivate::onLoaded(const WLoaderPlaylistData & data)
 {
     Q_Q(WLoaderDownloads);
 
-    reply->deleteLater();
+    QObject * sender = q->sender();
+
+    sender->deleteLater();
+
+    // NOTE: We skip the replies that were replaced or cancelled.
+    if (sender != reply) return;
 
     reply = NULL;
 
