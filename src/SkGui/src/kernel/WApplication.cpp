@@ -220,13 +220,12 @@ static void exitApplication()
 
         QString message;
 
-        for (int i = 0; i < argc; i++)
+        // NOTE: The arguments are quoted and escaped for WControllerApplication::splitArguments.
+        foreach (QString argument, application->arguments())
         {
-            if (i == argc - 1)
-            {
-                 message.append(QString(argv[i]));
-            }
-            else message.append(QString(argv[i]) + ' ');
+            argument.replace('\\', "\\\\").replace('"', "\\\"");
+
+            message.append('"' + argument + "\" ");
         }
 
         if (application->sendMessage(message))

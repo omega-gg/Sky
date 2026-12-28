@@ -607,10 +607,8 @@ void TestControllerApplication::extractMessage()
 
     QCOMPARE(Sk::extractMessage("app http://omega.gg"), QString("http://omega.gg"));
 
-    // FIXME Windows: The backslashes are removed from the path.
-    QEXPECT_FAIL("", "Windows path", Continue);
-
-    QCOMPARE(Sk::extractMessage("C:\\app.exe C:\\a\\b.vbml"), QString("C:\\a\\b.vbml"));
+    QCOMPARE(Sk::extractMessage("\"C:\\\\app.exe\" \"C:\\\\a b\\\\c.vbml\" "),
+             QString("C:\\a b\\c.vbml"));
 }
 
 //-------------------------------------------------------------------------------------------------
