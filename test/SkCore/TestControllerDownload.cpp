@@ -264,10 +264,7 @@ void TestControllerDownload::redirectText()
 
     QVERIFY(wait(data));
 
-    // FIXME: A redirection without a text type is not followed. That's what youtu.be, github.com
-    //        and reddit.com are sending.
-    QEXPECT_FAIL("", "The redirection is not followed", Abort);
-
+    // NOTE: This redirection has no text type, like the ones of youtu.be and github.com.
     QCOMPARE(data->url(), server->url("/a"));
 
     QCOMPARE(data->readAll(), QByteArray("text"));

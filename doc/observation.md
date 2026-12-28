@@ -186,19 +186,9 @@ nothing else uses this playlist, and its destructor aborts the queries that are 
 **Not in `WLocalObject`:** starting with `locked = false` would fix every case at once, but objects
 that stay in memory today would then be deleted everywhere, and some code may still use them.
 
-## Downloads: redirections and loaders (2026-12-28)
+## Downloads: deleting a loader (2026-12-28)
 
 **Status:** open. Found while writing the unit tests of `WControllerDownload`.
-
-**Redirections in text mode:** with `ScopeText`, `WLoaderNetwork` stops when the reply is not a
-text. It checks this on the redirection too, so a redirection without a text type is not followed:
-the request ends without an error and without content. youtu.be, github.com, reddit.com, twitch.tv,
-soundcloud.com and wikipedia.org (plain http for the last five) send that kind of redirection.
-`WControllerPlaylist` uses this mode for the pages that have no backend.
-`TestControllerDownload::redirectText` marks this case with a FIXME.
-
-**Fix:** return from `WLoaderNetworkPrivate::onMetaDataChanged` when the reply has a
-`RedirectionTargetAttribute`, `onFinished` then follows it. Tried on a copy, the test passes.
 
 **Deleting a loader:** deleting a `WLoaderNetwork` with a running request can crash in Qt, because
 the reply outlives its `QNetworkAccessManager`. No application does it for now: MotionBox keeps its

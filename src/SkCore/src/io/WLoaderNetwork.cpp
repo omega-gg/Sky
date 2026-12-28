@@ -120,6 +120,9 @@ void WLoaderNetworkPrivate::onMetaDataChanged()
 
     QObject::disconnect(reply, 0, q, 0);
 
+    // NOTE: A redirection can have no type so we skip the check and follow it in onFinished.
+    if (reply->attribute(QNetworkRequest::RedirectionTargetAttribute).isValid()) return;
+
     QString type = reply->header(QNetworkRequest::ContentTypeHeader).toString();
 
     if (type.toLower().contains("text")) return;
