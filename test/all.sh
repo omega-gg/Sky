@@ -1,0 +1,120 @@
+#!/bin/sh
+set -e
+
+#--------------------------------------------------------------------------------------------------
+# Settings
+#--------------------------------------------------------------------------------------------------
+
+build="build/test"
+
+# NOTE: The maximum slowdown in percents.
+threshold="10"
+
+#--------------------------------------------------------------------------------------------------
+# Functions
+#--------------------------------------------------------------------------------------------------
+
+runTests()
+{
+    for path in test/Sk*; do
+
+        build/$1/Test${path#test/Sk}
+    done
+}
+
+runBenchmarks()
+{
+    for file in $(grep -l QBENCHMARK test/Sk*/*.cpp); do
+
+        class=$(basename $file .cpp)
+
+        module=$(basename $(dirname $file))
+
+        functions=$(sed -n "s/^void $class::\(bench[A-Za-z0-9]*\)().*/\1/p" $file)
+
+        SK_TEST=$class $build/Test${module#Sk} $functions -callgrind -o $build/bench.csv,csv
+
+        # NOTE: Columns are function, tag, metric and value.
+        tr -d '"' < $build/bench.csv | awk -F, -v class=$class '{ print class "\t" $1 "\t" $4 }'
+    done
+}
+
+checkBenchmarks()
+{
+    awk -F "\t" -v threshold=$threshold '
+
+        NR == FNR { values[$1 $2] = $3; next }
+
+        !(($1 $2) in values) { print $0 "\tNEW"; next }
+
+        {
+            percent = ($3 / values[$1 $2] - 1) * 100
+
+            printf "%s\t%+.1f%%\n", $0, percent
+
+            if (percent > threshold) result = 1
+        }
+
+        END { exit result }
+
+    ' test/benchmark.tsv $1
+}
+
+checkCoverage()
+{
+    while read module functions lines; do
+
+        mkdir -p build/coverage/$module
+
+        gcovr --root . --filter "src/$module/src/" --exclude ".*/3rdparty/.*" \
+              --fail-under-function $functions --fail-under-line $lines \
+              --txt --html-details build/coverage/$module/index.html build/src/$module
+
+    done < test/coverage.tsv
+}
+
+#--------------------------------------------------------------------------------------------------
+# Syntax
+#--------------------------------------------------------------------------------------------------
+
+if [ $# != 1 ] || [ $1 != "test" -a $1 != "bench" -a $1 != "coverage" ]; then
+
+    echo "Usage: all <test | bench | coverage>"
+
+    exit 1
+fi
+
+#--------------------------------------------------------------------------------------------------
+# Configuration
+#--------------------------------------------------------------------------------------------------
+
+export PATH="$PWD/lib:$PATH"
+
+export LD_LIBRARY_PATH="$PWD/lib"
+export DYLD_LIBRARY_PATH="$PWD/lib"
+
+export QT_QPA_PLATFORM="offscreen"
+
+# NOTE: The instruction counts have to be the same on each run.
+export QT_HASH_SEED="0"
+
+# NOTE Windows: Qt Test has no output without a console.
+export QT_FORCE_STDERR_LOGGING="1"
+
+#--------------------------------------------------------------------------------------------------
+# Run
+#--------------------------------------------------------------------------------------------------
+
+if [ $1 = "bench" ]; then
+
+    runBenchmarks > $build/benchmark.tsv
+
+    checkBenchmarks $build/benchmark.tsv
+else
+    runTests $1
+
+    if [ $1 = "coverage" ]; then
+
+        checkCoverage
+    fi
+fi

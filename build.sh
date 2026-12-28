@@ -127,10 +127,11 @@ if [ $# != 1 -a $# != 2 ] \
    [ $1 != "win32" -a $1 != "win64" -a $1 != "macOS" -a $1 != "iOS" -a $1 != "linux" -a \
      $1 != "android" ] \
    || \
-   [ $# = 2 -a "$2" != "all" -a "$2" != "deploy" -a "$2" != "tools" -a "$2" != "clean" ]; then
+   [ $# = 2 -a "$2" != "all" -a "$2" != "deploy" -a "$2" != "tools" -a "$2" != "test" -a \
+     "$2" != "coverage" -a "$2" != "clean" ]; then
 
     echo "Usage: build <win32 | win64 | macOS | iOS | linux | android>"
-    echo "             [all | deploy | tools | clean]"
+    echo "             [all | deploy | tools | test | coverage | clean]"
 
     exit 1
 fi
@@ -367,6 +368,15 @@ if [ "$2" = "tools" ]; then
 
     $qmake -r -spec $spec "$config" TOOLS=true ..
 
+elif [ "$2" = "test" ]; then
+
+    $qmake -r -spec $spec "$config" TEST=true ..
+
+elif [ "$2" = "coverage" ]; then
+
+    # NOTE: This requires a debug build. We don't mix its objects with the release ones.
+    $qmake -r -spec $spec "CONFIG+=debug gcov" TEST=true OBJECTS_DIR=gcov ..
+
 elif [ $1 = "iOS" ]; then
 
     if [ $qt = "qt5" ]; then
@@ -435,4 +445,14 @@ elif [ "$2" = "tools" ]; then
     sh deploy.sh $1 tools
 
     echo "---------------"
+
+elif [ "$2" = "test" -o "$2" = "coverage" ]; then
+
+    echo ""
+    echo "TESTING $target"
+    echo "-----------"
+
+    sh test/all.sh $2
+
+    echo "-----------"
 fi

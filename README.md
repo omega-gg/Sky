@@ -69,7 +69,8 @@ You can build Sky with Qt Creator:
 
 Or the build script:
 
-    sh build.sh <win32 | win64 | macOS | iOS | linux | android> [all | deploy | tools | clean]
+    sh build.sh <win32 | win64 | macOS | iOS | linux | android>
+                [all | deploy | tools | test | coverage | clean]
 
 Or the console:
 
@@ -81,6 +82,20 @@ Or the console:
 You can deploy Sky with:
 
     sh deploy.sh <win32 | win64 | macOS | iOS | linux | android> [tools | clean]
+
+## Test
+
+You can build and run the tests with:
+
+    sh build.sh <win32 | win64 | macOS | linux> test
+
+And the benchmarks on Linux, which requires [valgrind](https://valgrind.org):
+
+    sh test/all.sh bench
+
+And the coverage on Linux, which requires [gcovr](https://gcovr.com):
+
+    sh build.sh linux coverage
 
 ## License
 

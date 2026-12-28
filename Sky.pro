@@ -24,6 +24,9 @@ isEmpty(TOOLS) {
 # NOTE MinGW: Qt builds its WebView2 backend with MSVC only. The tools deploy ships it too.
 win32-g++:greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += src/3rdparty/qtwebview2
 
+# NOTE: The tests are only built by the 'test' and 'coverage' options of build.sh.
+!isEmpty(TEST): SUBDIRS += test
+
 OTHER_FILES += 3rdparty.sh \
                configure.sh \
                build.sh \
@@ -36,6 +39,9 @@ OTHER_FILES += 3rdparty.sh \
                .github/workflows/build.yml \
                .appveyor.yml \
                include/generate.sh \
+               test/all.sh \
+               test/benchmark.tsv \
+               test/coverage.tsv \
                src/SkyBase/qmldir \
                src/SkyBase/*.qml \
                src/SkyComponents/icons.sh \

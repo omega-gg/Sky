@@ -84,6 +84,7 @@ jobs:
     - run: |
         sh environment.sh qt6
         sh build.sh win64 all
+        sh build.sh win64 test
         cd deploy
         7z a ../Sky-win64-qt6-$GITHUB_RUN_NUMBER.zip *
         gh release upload build ../Sky-win64-qt6-$GITHUB_RUN_NUMBER.zip --clobber
@@ -112,6 +113,7 @@ jobs:
     - run: |
         sh environment.sh qt6
         sh build.sh macOS all
+        sh build.sh macOS test
         cd deploy
         zip -rqy ../Sky-macOS-qt6-$GITHUB_RUN_NUMBER.zip *
         gh release upload build ../Sky-macOS-qt6-$GITHUB_RUN_NUMBER.zip --clobber
@@ -180,17 +182,37 @@ jobs:
 
 #--------------------------------------------------------------------------------------------------
 
+  # NOTE: The benchmarks depend on the compiler, so we can't use the latest Ubuntu.
   linux64_qt6:
     needs: release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v5
     - run: |
         sh environment.sh qt6
         sh build.sh linux all
+        sh build.sh linux test
+        sudo apt-get -y install valgrind
+        sh test/all.sh bench
         cd deploy
         zip -rqy ../Sky-linux64-qt6-$GITHUB_RUN_NUMBER.zip *
         gh release upload build ../Sky-linux64-qt6-$GITHUB_RUN_NUMBER.zip --clobber
+
+  linux64_qt6_coverage:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v5
+    - run: |
+        sh environment.sh qt6
+        sh 3rdparty.sh linux all
+        sh configure.sh linux
+        pipx install gcovr
+        sh build.sh linux coverage
+    - uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: coverage
+        path: build/coverage
 
 #--------------------------------------------------------------------------------------------------
 # Android
