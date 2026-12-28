@@ -165,3 +165,23 @@ Read in the code, not measured:
 - The last piece is not urgent at the start, though an MP4 or MKV can have its index there.
 - The urgent window is 3 pieces whatever their size.
 - The DHT state is not saved between two launches.
+
+## Local objects: a new one is never deleted (2026-12-28)
+
+**Status:** open, to fix later. Found while writing the unit tests of `WLocalObject`.
+
+A new `WLocalObject` starts with `locked = true`, and only a save, a load or a delete lock updates
+it. Until then `tryDelete()` returns true and waits for an unlock that never comes, so the object
+stays in memory. `TestLocalObject::deleteNew` marks this case with a FIXME.
+
+**Where it happens** (read in the code, not measured): `WTabTrack` creates `playlistTrack` when it
+loads or reloads a track that has no playlist, and calls `tryDelete()` on it afterwards. That
+playlist has no parent and is never saved, loaded or locked, so each call leaves a playlist with
+one track in memory until the application closes. Nothing crashes and no data is lost.
+
+**Fix:** call `playlistTrack->deleteLater()` instead of `tryDelete()`, in the three places of
+`WTabTrack.cpp`: the destructor, `checkPlaylistTrack` and `onTrackLoaded`. This is safe because
+nothing else uses this playlist, and its destructor aborts the queries that are still running.
+
+**Not in `WLocalObject`:** starting with `locked = false` would fix every case at once, but objects
+that stay in memory today would then be deleted everywhere, and some code may still use them.
