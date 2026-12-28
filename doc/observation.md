@@ -219,3 +219,15 @@ don't set it. A track played again much later can fail once, then the player cle
 **Updated backend:** the loader disconnects a backend from the index once it's loaded, so
 `backendUpdated` is not sent when a loaded backend is updated. From the code, the applications then
 keep the previous items of this backend until the next start.
+
+## M3U: lists with Windows line endings (2026-12-28)
+
+**Status:** open. Found while writing the unit tests of `WControllerPlaylistData`, where it has a
+FIXME.
+
+`applyM3u` only removes the final `\n`, so with Windows line endings each url keeps a `\r`. Qt
+sends it as `%0D` at the end of the path, so the server is asked for a file that doesn't exist.
+We haven't tried a real list in the applications.
+
+**Fix:** use `trimmed()` on the url instead of removing the `\n`. `WControllerMediaData::applyM3u`
+has the same code.
