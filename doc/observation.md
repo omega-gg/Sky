@@ -219,3 +219,48 @@ don't set it. A track played again much later can fail once, then the player cle
 **Updated backend:** the loader disconnects a backend from the index once it's loaded, so
 `backendUpdated` is not sent when a loaded backend is updated. From the code, the applications then
 keep the previous items of this backend until the next start.
+
+## Playlist loaders: four crashes (2026-12-28)
+
+**Status:** open. Found while writing the unit tests of `WLoaderSuggest`, `WLoaderRecent` and
+`WLoaderTracks`, that fill the suggestions, the recent tracks and the interactive ones. The first
+three were reproduced several times in Qt 6 on Windows, the last one each time. The tests avoid
+these cases, with a FIXME for each one.
+
+- **Two updates in a row:** `updateSources` disconnects the previous reply, but its result can
+  already be in the event queue. The loader then takes it for the new one, clears `reply`, and
+  crashes on the next result. MotionBox updates the history each time we play a track.
+- **Stopping while a backend loads:** the reply handles events while it waits for a backend.
+  `abortAndDelete` calls `deleteLater()` on it, so it can be deleted inside its own function. This
+  takes a change of playlist, or of history, while the first suggestions are loading.
+- **Removing a source while it loads:** `jobs` keeps a pointer to the node that `applyActions`
+  removes, and `onApplyPlaylist` writes to it. This takes a track removed from the history, or a
+  feed removed, while its query runs.
+- **Reloading a loader that is not showing:** `clearTracks` uses `item`, which is NULL when the
+  playlist is not the current one. From the code, the "Reload" button of MotionMonkey does that on
+  a feed that is not open. MotionBox opens the playlist first.
+
+**Fix:** delete the reply at the end of `extract` like `WControllerPlaylistReply` does, and ignore
+a result when the sender is not the current reply. Remove the job with its node. Return from
+`clearTracks` without an item.
+
+**Also:** with less than 30 sources, `extract` adds the last one twice because `count` is not
+updated after an insert. Each new track in the history loads it again, nothing else.
+
+## Folders and playlists: smaller findings (2026-12-28)
+
+**Status:** open. Found while writing the unit tests of SkGui, where each one has a FIXME. None of
+them crashes in our applications.
+
+- **Selection order:** selecting everything when a track is already selected puts the tracks before
+  it in the wrong order. In MotionBox, moving the selection then reverses them.
+- **Items of a sub folder:** `WLibraryFolder::onItemLoaded` compares the key with the folder itself
+  instead of the sub folder, so the items to load are forgotten when the sub folder is still
+  loading. MotionBox uses it to prepare the items of the current tab.
+- **Going back to an item right away:** the item that was just left is about to be deleted, so the
+  folder loses its current item. This only happens within the same call.
+- **Not used by the applications:** `setSelectedTracks` selects the first tracks, a folder accepts
+  two items with the same id, a simple item says it's a folder, the watchers get the type instead
+  of the index when a type changes, `moveAt` and `moveTrack` accept an index past the end, the
+  label of a playlist without a folder is not loaded, and a track does not support a `vbml:run`
+  source.

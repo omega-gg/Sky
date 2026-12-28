@@ -24,6 +24,7 @@
 #define TESTSERVER_H
 
 // Qt includes
+#include <QPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QUrl>
@@ -47,6 +48,14 @@ public: // Interface
         replies.insert(path, "HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: "
                              + QByteArray::number(data.length()) + "\r\n" + header + "\r\n\r\n"
                              + data);
+
+        // NOTE: This replies to the open requests.
+        foreach (const QPointer<QTcpSocket> & socket, pending.values(path))
+        {
+            if (socket) write(socket, path);
+        }
+
+        pending.remove(path);
     }
 
     QString url(const QString & path) const
@@ -86,8 +95,18 @@ private: // Functions
         QString path = QUrl(data.split(' ').at(1)).path();
 
         // NOTE: Without a reply the request stays open, an empty reply closes the connection.
-        if (replies.contains(path) == false) return;
+        if (replies.contains(path) == false)
+        {
+            pending.insert(path, socket);
 
+            return;
+        }
+
+        write(socket, path);
+    }
+
+    void write(QTcpSocket * socket, const QString & path)
+    {
         socket->write(replies.value(path));
 
         socket->disconnectFromHost();
@@ -97,6 +116,9 @@ public: // Variables
     QHash<QString, QByteArray> replies;
 
     QList<QByteArray> requests;
+
+private:
+    QMultiHash<QString, QPointer<QTcpSocket> > pending;
 };
 
 #endif // TESTSERVER_H
