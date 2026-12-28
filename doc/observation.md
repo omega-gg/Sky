@@ -196,3 +196,13 @@ proxy loader until the end.
 
 **Proxy password:** it is sent as the user name. That works around Qt, which sends nothing when the
 user name is empty.
+
+## Bash manager: a pending script without a file crashes (2026-12-28)
+
+**Status:** open. Found while writing the unit tests of `WBashManager`.
+
+When all the places are taken (8 by default), `WBashManager::run` puts the script in the queue
+without checking its file. If the file doesn't exist when its turn comes, `processJob` calls
+`onScriptFinished` directly, `sender()` is NULL there and the application crashes. This takes 8
+running scripts and a wrong file name, we haven't seen it in Sky-runtime, the only application
+that uses this class.
