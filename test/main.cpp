@@ -24,7 +24,11 @@
 #include <QTemporaryDir>
 
 // Sk includes
+#ifdef TEST_GUI
+#include <WApplication>
+#else
 #include <WCoreApplication>
+#endif
 #include <WControllerFile>
 
 // Test includes
@@ -36,7 +40,11 @@
 
 int main(int argc, char * argv[])
 {
+#ifdef TEST_GUI
+    QCoreApplication * application = WApplication::create(argc, argv, Sk::Multiple);
+#else
     QCoreApplication * application = WCoreApplication::create(argc, argv);
+#endif
 
     // NOTE: We never touch the files of the user.
     QTemporaryDir dir;

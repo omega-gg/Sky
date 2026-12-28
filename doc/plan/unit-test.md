@@ -48,7 +48,7 @@ passes `TEST=true`:
 - **`main.cpp`**: shared by every module.
   - It creates the application once with `WCoreApplication::create`, then runs each class of the
     list with `QTest::qExec`. It fails when a test fails, or when nothing ran.
-  - SkGui will need `WApplication::create`.
+  - SkGui uses `WApplication::create`, with the `TEST_GUI` define.
   - The storage path is a `QTemporaryDir`, so the user's files are never touched.
   - `SK_TEST=TestYamlReader` runs a single class. It's an environment variable because Qt Test
     restarts the program under valgrind and rewrites its arguments.
