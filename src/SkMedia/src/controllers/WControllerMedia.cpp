@@ -760,9 +760,7 @@ void WControllerMediaData::applyM3u(const QByteArray & array, const QString & ur
 
             if (index == -1) continue;
 
-            source = media.mid(index);
-
-            if (source.endsWith('\n')) source.chop(1);
+            source = media.mid(index).trimmed();
 
             if (source.isEmpty()) continue;
 
@@ -770,9 +768,7 @@ void WControllerMediaData::applyM3u(const QByteArray & array, const QString & ur
         }
         else
         {
-            source = media.mid(index);
-
-            if (source.endsWith('\n')) source.chop(1);
+            source = media.mid(index).trimmed();
 
             if (source.isEmpty()) continue;
         }

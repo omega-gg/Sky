@@ -738,14 +738,12 @@ void TestControllerPlaylistData::m3u()
 
 void TestControllerPlaylistData::m3uLine()
 {
+    // NOTE: The list can have Windows line endings.
     WControllerPlaylistData data;
 
     data.applyM3u("#EXTM3U\r\n#EXTINF:-1,A\r\nhttp://a.gg/a.m3u8\r\n", "http://a.gg/list.m3u");
 
     QCOMPARE(data.tracks.count(), 1);
-
-    // FIXME: With Windows line endings the url keeps the '\r'.
-    QEXPECT_FAIL("", "The url keeps the carriage return.", Continue);
 
     QCOMPARE(data.tracks.first().source(), QString("http://a.gg/a.m3u8"));
 }

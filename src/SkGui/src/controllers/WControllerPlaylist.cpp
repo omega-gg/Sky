@@ -777,9 +777,7 @@ void WControllerPlaylistData::applyM3u(const QByteArray & array, const QString &
         // NOTE: We only support http(s) urls.
         if (index == -1) continue;
 
-        QString source = media.mid(index);
-
-        if (source.endsWith('\n')) source.chop(1);
+        QString source = media.mid(index).trimmed();
 
         if (source.isEmpty()) continue;
 
