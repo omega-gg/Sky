@@ -207,19 +207,9 @@ without checking its file. If the file doesn't exist when its turn comes, `proce
 running scripts and a wrong file name, we haven't seen it in Sky-runtime, the only application
 that uses this class.
 
-## Backends: three findings in the updates and the sources (2026-12-28)
+## Backends: two findings in the updates and the sources (2026-12-28)
 
 **Status:** open. Found while writing the unit tests of SkBackend, where each one has a FIXME.
-
-**A failed download replaces the backend:** when the index has a new version of a backend that is
-not loaded, `WBackendIndexPrivate::onItemLoad` writes the reply to its file without checking for an
-error. An error page (404, 429) or an empty file replaces a backend that worked. The new index is
-already saved, so Sky doesn't download it again, and a backend without an origin can't update
-itself: it stays broken until its next version. Reproduced with a local server that replies 429,
-then works again after a restart.
-
-**Fix:** skip the write when `data->hasError()` is true. The old backend is kept, and it updates
-itself the next time it's used. Checked with the same scenario.
 
 **Expiry of a source:** `WBackendNetSource` expires after 8 hours by default, but
 `applySourceParameters` gives a date to the script and `applySourceResults` reads seconds. Without

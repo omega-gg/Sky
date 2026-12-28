@@ -439,10 +439,16 @@ void TestBackendIndex::updateError()
 
     QTest::qWait(100);
 
-    // FIXME: The error replaces the backend when the download fails.
-    QEXPECT_FAIL("", "Backend error", Continue);
-
     QCOMPARE(readFile("b.vbml"), getBackend("b", "1.0.0"));
+
+    // NOTE: The backend is updated the next time we use it.
+    server.add("/b.vbml", getBackend("b", "1.0.1"));
+
+    WBackendNet * backend = index->create("b");
+
+    QTRY_COMPARE(readFile("b.vbml"), getBackend("b", "1.0.1"));
+
+    backend->tryDelete();
 }
 
 void TestBackendIndex::updateNone()

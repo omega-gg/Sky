@@ -472,6 +472,14 @@ void WBackendIndexPrivate::onItemLoad(WRemoteData * data)
 
     WBackendIndexFile file = jobs.take(data);
 
+    // NOTE: When the download fails we keep the current file.
+    if (data->hasError())
+    {
+        data->deleteLater();
+
+        return;
+    }
+
     ids.append(file.id);
 
     WControllerFileReply * reply = wControllerFile->startWriteFile(file.name, data->readAll());
