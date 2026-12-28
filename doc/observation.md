@@ -206,3 +206,26 @@ without checking its file. If the file doesn't exist when its turn comes, `proce
 `onScriptFinished` directly, `sender()` is NULL there and the application crashes. This takes 8
 running scripts and a wrong file name, we haven't seen it in Sky-runtime, the only application
 that uses this class.
+
+## Backends: three findings in the updates and the sources (2026-12-28)
+
+**Status:** open. Found while writing the unit tests of SkBackend, where each one has a FIXME.
+
+**A failed download replaces the backend:** when the index has a new version of a backend that is
+not loaded, `WBackendIndexPrivate::onItemLoad` writes the reply to its file without checking for an
+error. An error page (404, 429) or an empty file replaces a backend that worked. The new index is
+already saved, so Sky doesn't download it again, and a backend without an origin can't update
+itself: it stays broken until its next version. Reproduced with a local server that replies 429,
+then works again after a restart.
+
+**Fix:** skip the write when `data->hasError()` is true. The old backend is kept, and it updates
+itself the next time it's used. Checked with the same scenario.
+
+**Expiry of a source:** `WBackendNetSource` expires after 8 hours by default, but
+`applySourceParameters` gives a date to the script and `applySourceResults` reads seconds. Without
+an expiry in the script the source never expires. 10 of the 12 backends with an `EXTRACT_SOURCE`
+don't set it. A track played again much later can fail once, then the player clears its source.
+
+**Updated backend:** the loader disconnects a backend from the index once it's loaded, so
+`backendUpdated` is not sent when a loaded backend is updated. From the code, the applications then
+keep the previous items of this backend until the next start.
