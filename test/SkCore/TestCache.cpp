@@ -26,6 +26,7 @@
 
 // Test includes
 #include <Test.h>
+#include <TestServer.h>
 
 class TestCache : public QObject
 {
@@ -55,6 +56,8 @@ private slots:
     void maxJobs();
 
     void index();
+
+    void proxy();
 
     void controller();
 
@@ -462,6 +465,38 @@ void TestCache::index()
 
     QCOMPARE(cache.getFileUrl("b"), path + "/3");
 }
+
+void TestCache::proxy()
+{
+    TestServer server;
+
+    server.add("/a.txt", "text");
+    server.add("/b.txt", "text");
+
+    cache->setProxy("127.0.0.1", server.serverPort());
+
+    WCacheFile * file = cache->getFile("http://omega.invalid/a.txt");
+
+    QSignalSpy spy(file, SIGNAL(loaded(WCacheFile *)));
+
+    QVERIFY(spy.wait());
+
+    QCOMPARE(WControllerFile::readAll(file->urlCache()), QByteArray("text"));
+
+    QVERIFY(server.requests.first().startsWith("GET http://omega.invalid/a.txt "));
+
+    cache->clearProxy();
+
+    file = cache->getFile(server.url("/b.txt"));
+
+    QSignalSpy spyB(file, SIGNAL(loaded(WCacheFile *)));
+
+    QVERIFY(spyB.wait());
+
+    QVERIFY(server.requests.last().startsWith("GET /b.txt "));
+}
+
+//-------------------------------------------------------------------------------------------------
 
 void TestCache::controller()
 {

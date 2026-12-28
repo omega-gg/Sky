@@ -21,7 +21,8 @@ INCLUDEPATH += $$PWD \
                $$SK/include/SkCore \
                $$SK/include
 
-HEADERS += $$PWD/Test.h
+HEADERS += $$PWD/Test.h \
+           $$PWD/TestServer.h
 
 SOURCES += $$PWD/main.cpp
 
