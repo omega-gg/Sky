@@ -225,8 +225,6 @@ keep the previous items of this backend until the next start.
 **Status:** open. Found while writing the unit tests of SkGui, where each one has a FIXME. None of
 them crashes in our applications.
 
-- **Selection order:** selecting everything when a track is already selected puts the tracks before
-  it in the wrong order. In MotionBox, moving the selection then reverses them.
 - **Items of a sub folder:** `WLibraryFolder::onItemLoaded` compares the key with the folder itself
   instead of the sub folder, so the items to load are forgotten when the sub folder is still
   loading. MotionBox uses it to prepare the items of the current tab.

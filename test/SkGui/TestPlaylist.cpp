@@ -827,11 +827,11 @@ void TestPlaylist::selectOrder()
 
     QCOMPARE(_playlist->selectedTracks(), QList<int>() << 0 << 1 << 2 << 3 << 4);
 
-    // FIXME: The tracks before the selected one are in the wrong order. When we move the selection
-    //        they get reversed.
-    QEXPECT_FAIL("", "Selection order", Continue);
-
     QCOMPARE(_playlist->selectedSources(), QString("a\nb\nc\nd\ne\n"));
+
+    _playlist->moveSelectedTo(5);
+
+    QCOMPARE(text(), QString("abcde"));
 }
 
 void TestPlaylist::selectSetter()

@@ -1618,6 +1618,11 @@ WPlaylist::WPlaylist(WPlaylistPrivate * p, Type type, WLibraryFolder * parent)
 
 /* Q_INVOKABLE */ void WPlaylist::selectAll()
 {
+    Q_D(WPlaylist);
+
+    // NOTE: We start from scratch to keep the tracks in the right order.
+    d->selectedTracks.clear();
+
     selectTracks(0, count() - 1);
 }
 
