@@ -98,8 +98,8 @@ jobs:
 # macOS
 #--------------------------------------------------------------------------------------------------
 
-# NOTE: GitHub has few Macs and cancels the jobs that wait too long. The macOS and iOS jobs run one
-#       after the other, even when the previous one fails.
+# NOTE: GitHub has few Macs and cancels the jobs that wait too long. So we run the macOS and iOS
+#       jobs one by one. When a job fails, the next one still runs.
 
   macOS_qt5:
     needs: release
