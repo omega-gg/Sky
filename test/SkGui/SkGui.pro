@@ -17,6 +17,7 @@ INCLUDEPATH += $$SK/include/SkGui \
                $$SK/include/$$QTX/QtQuick
 
 HEADERS += TestBackend.h \
+           TestItem.h \
            TestModel.h \
            TestPlayerBackend.h
 
@@ -32,6 +33,18 @@ SOURCES += TestAbstractBackend.cpp \
            TestControllerPlaylist.cpp \
            TestControllerPlaylistData.cpp \
            TestControllerPlaylistLoad.cpp \
+           TestDeclarativeAnimated.cpp \
+           TestDeclarativeBorderImage.cpp \
+           TestDeclarativeContextualPage.cpp \
+           TestDeclarativeImage.cpp \
+           TestDeclarativeImageScale.cpp \
+           TestDeclarativeImageSvg.cpp \
+           TestDeclarativeItem.cpp \
+           TestDeclarativeListView.cpp \
+           TestDeclarativeMouseArea.cpp \
+           TestDeclarativeNoise.cpp \
+           TestDeclarativePlayer.cpp \
+           TestDeclarativeTextSvg.cpp \
            TestHookOutput.cpp \
            TestImageFilter.cpp \
            TestImageFilterColor.cpp \

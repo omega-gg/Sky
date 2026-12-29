@@ -693,8 +693,6 @@ void TestPixmapCache::fileCache()
 {
     QString path = create("a.png", Qt::red);
 
-    WCache * former = wControllerFile->cache();
-
     WCache * cache = new WCache(_dir->path(), 1000);
 
     wControllerFile->setCache(cache);
@@ -715,7 +713,7 @@ void TestPixmapCache::fileCache()
 
     QVERIFY(WPixmapCache::read(path).cacheKey() != keyB);
 
-    wControllerFile->setCache(former);
+    wControllerFile->setCache(NULL);
 }
 
 //-------------------------------------------------------------------------------------------------

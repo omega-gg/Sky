@@ -97,6 +97,9 @@ export DYLD_LIBRARY_PATH="$PWD/lib"
 
 export QT_QPA_PLATFORM="offscreen"
 
+# NOTE: This draws the items without a GPU.
+export QT_QUICK_BACKEND="software"
+
 # NOTE: The instruction counts have to be the same on each run.
 export QT_HASH_SEED="0"
 

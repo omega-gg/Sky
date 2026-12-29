@@ -299,3 +299,30 @@ None of them shows in our applications.
   removes its size a second time. The cache then keeps a few more images than its maximum.
 - **Gradient with three colors or more:** `WImageFilterColor` starts again from the exact color of
   each stop, so the colors in between can be off by one pixel.
+
+## Declarative items: findings (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of SkGui, where most of them have a FIXME.
+None of them shows in our applications.
+
+- **SVG from the web:** `WDeclarativeImageSvg` never shows a file that it has to download, because
+  its header doesn't declare the private slots `onLoaded` and `onProgress`. It works once the file
+  is in the cache. We only use local files.
+- **SVG data image:** when a data image replaces an address that is still loading, we delete the
+  file and keep the pointer. The next source crashes.
+- **SVG without a source:** the former image stays until the next update.
+- **List view, model first:** a model that has rows crashes when we set it before the delegate.
+- **List view, several rows:** moving several rows down puts them too far, because we don't
+  subtract them. Our playlists move one row at a time.
+- **Contextual page without a selection:** `selectedIndex`, `itemSelected` and the same functions
+  for the current item return the first item that has no id, a category for instance.
+- **Touch position:** `WDeclarativeMouseArea` gives the position on the screen to the view, so the
+  hover is wrong when the window is not at the top left. A phone in full screen is fine.
+- **Image that is already loading:** `loadNow` returns before the image is there, it comes a bit
+  later. MotionBox calls it in `PanelPlayer.qml`, and `WallVideo.qml` does too.
+- **Scale without a delay:** `setScaleDelayed(false)` drops the scale that was waiting, so the
+  image stays as it was until its next resize.
+- **Vertical tiles:** `TileVertically` divides the width instead of the height.
+- **Animation started again:** `WDeclarativeAnimated::start` never stops once the animation has
+  ended, `restart` does.
+- **Noise:** `WDeclarativeNoise` doesn't initialize its fill mode.
