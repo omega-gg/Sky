@@ -415,8 +415,11 @@ void WBarcodeWriterPrivate::init() {}
 
         if (image.isNull() == false)
         {
-            // NOTE: We want to get rid of the black bars. This requires a 32 bits image.
-            image = generateCover(image.convertToFormat(QImage::Format_ARGB32));
+            // NOTE: generateCover reads each pixel as a QRgb which is 32 bits.
+            if (image.depth() != 32) image = image.convertToFormat(QImage::Format_ARGB32);
+
+            // NOTE: We want to get rid of the black bars.
+            image = generateCover(image);
 
             int sizeDouble = size * 2;
 
