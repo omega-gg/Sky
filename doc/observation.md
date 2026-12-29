@@ -230,10 +230,10 @@ them crashes in our applications.
 - **Items of a sub folder:** `WLibraryFolder::onItemLoaded` compares the key with the folder itself
   instead of the sub folder, so the items to load are forgotten when the sub folder is still
   loading. MotionBox uses it to prepare the items of the current tab.
-- **Leaving a playlist while it loads:** `WLoaderPlaylistPrivate::setItem` clears the item before
-  calling `onStop`, so the playlist stays in the loading state. When it's still in memory, for
-  instance because we are playing it, the loader waits forever when we come back to it. Reproduced
-  in the unit test, not in the applications.
+- **Cancelled queries:** when we leave a playlist while its loader is working, the queries in
+  progress are cancelled, but their sources stay in the list of the ones already handled. They are
+  not loaded when we come back, until the loader is reloaded. Reproduced with a local server, not
+  in the applications.
 - **A source loaded twice:** with less than 30 sources, `WLoaderPlaylistReply::extract` adds the
   last one twice because `count` is not updated after an insert. In MotionBox, each new track in
   the history loads it again, nothing else.

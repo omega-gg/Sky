@@ -102,7 +102,13 @@ void WLoaderPlaylistPrivate::setItem(WLibraryItem * item)
 
     Q_Q(WLoaderPlaylist);
 
-    if (this->item) QObject::disconnect(this->item, 0, q, 0);
+    if (this->item)
+    {
+        QObject::disconnect(this->item, 0, q, 0);
+
+        // NOTE: The queries are cancelled when we leave the item.
+        if (this->item->queryIsLoading()) q->setQueryLoading(false);
+    }
 
     this->item = item;
 

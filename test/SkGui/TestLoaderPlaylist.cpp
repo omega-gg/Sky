@@ -388,7 +388,11 @@ void TestLoaderPlaylist::suggestStop()
 {
     for (int i = 0; i < 10; i++)
     {
-        _history->addSource("http://late.gg/track/" + QString::number(i));
+        QString name = QString::number(i);
+
+        addRelated("/related/tracks/" + name, "a1");
+
+        _history->addSource("http://late.gg/track/" + name);
     }
 
     WLoaderSuggest * loader = new WLoaderSuggest(_folder, _folder->idAt(0));
@@ -402,14 +406,17 @@ void TestLoaderPlaylist::suggestStop()
 
     loader->stop();
 
+    QVERIFY(_playlist->queryIsLoaded());
+
     QTest::qWait(20);
 
     QCOMPARE(_server->requests.count(), 0);
 
-    // FIXME: The playlist stays in the loading state, so the loader can't start on it again.
-    QEXPECT_FAIL("", "Loading state", Continue);
+    loader->start();
 
-    QVERIFY(_playlist->queryIsLoaded());
+    QTRY_COMPARE(text(), QString("a1"));
+
+    QTRY_VERIFY(_playlist->queryIsLoaded());
 }
 
 void TestLoaderPlaylist::suggestDestroyed()
@@ -431,6 +438,17 @@ void TestLoaderPlaylist::suggestDestroyed()
     QVERIFY(loader->history() == NULL);
 
     QVERIFY(_playlist->queryIsLoaded());
+
+    _history->addSource("http://test.gg/track/a");
+
+    loader->setHistory(_history);
+
+    QTRY_COMPARE(_server->requests.count(), 2);
+
+    // NOTE: The playlist is deleted while we are loading it.
+    delete _playlist;
+
+    QCOMPARE(_folder->currentIndex(), -1);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -658,6 +676,17 @@ void TestLoaderPlaylist::downloads()
     QTRY_COMPARE(text(), QString("a"));
 
     QTRY_COMPARE(_playlist->trackTitle(0), QString("title"));
+
+    // NOTE: The path changes when the previous reply is done, but not handled yet.
+    loader->setPath("none");
+
+    QTest::qSleep(20);
+
+    loader->setPath(dir.path());
+
+    QTest::qWait(20);
+
+    QCOMPARE(text(), QString("a"));
 
     loader->setPath("");
 
