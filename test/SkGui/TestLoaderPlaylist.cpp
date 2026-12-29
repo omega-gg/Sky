@@ -61,6 +61,7 @@ private slots:
     void suggestLoading  ();
     void suggestRemove   ();
     void suggestStop     ();
+    void suggestCancel   ();
     void suggestDestroyed();
 
     void recent         ();
@@ -417,6 +418,41 @@ void TestLoaderPlaylist::suggestStop()
     QTRY_COMPARE(text(), QString("a1"));
 
     QTRY_VERIFY(_playlist->queryIsLoaded());
+}
+
+void TestLoaderPlaylist::suggestCancel()
+{
+    addRelated("/related/tracks/a", "a1");
+
+    _history->addSources("http://test.gg/track/a\nhttp://test.gg/track/b");
+
+    WLoaderSuggest * loader = new WLoaderSuggest(_folder, _folder->idAt(0));
+
+    loader->setHistory(_history);
+
+    loader->start();
+
+    QTRY_COMPARE(text(), QString("a1"));
+
+    QTRY_COMPARE(_server->requests.count(), 2);
+
+    // NOTE: We leave the playlist while we are loading the last track.
+    _folder->setCurrentIndex(1);
+
+    addRelated("/related/tracks/b", "b1");
+
+    QTest::qWait(20);
+
+    QCOMPARE(text(), QString("a1"));
+
+    _folder->setCurrentIndex(0);
+
+    QTRY_VERIFY(_playlist->queryIsLoaded());
+
+    // FIXME: The cancelled source is not loaded again.
+    QEXPECT_FAIL("", "Cancelled source", Continue);
+
+    QCOMPARE(_server->requests.count(), 3);
 }
 
 void TestLoaderPlaylist::suggestDestroyed()
