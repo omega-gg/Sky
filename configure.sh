@@ -423,6 +423,9 @@ if [ $engine = "ffmpeg" ]; then
         cp "$FFmpeg"/lib/sk-*.lib      lib
         cp "$FFmpeg"/lib/libsk-*.dll.a lib
 
+        # NOTE: The tests load these from there.
+        cp "$FFmpeg"/bin/sk-*.dll lib
+
     elif [ $1 = "macOS" -o $1 = "linux" ]; then
 
         # NOTE: -P keeps the links.
@@ -534,6 +537,13 @@ if [ $1 != "iOS" ]; then
         copyAndroid "$libtorrent" lib
     else
         cp "$libtorrent"/*torrent*.* lib
+
+        if [ $1 = "linux" ]; then
+
+            # NOTE: The tests load this one. libtorrent patch version is always set to 0.
+            cp "$libtorrent"/libtorrent-rasterbar.so \
+               lib/libtorrent-rasterbar.so.${libtorrent_version%.*}.0
+        fi
     fi
 fi
 

@@ -362,3 +362,21 @@ a FIXME. None of them shows in our applications.
   the item is shown, because `itemChange` calls the `loadVisible` function of the image. Nothing
   uses this item.
 - **Camera filter interval:** the `interval` property is a `bool` and never changes the timer.
+
+## Torrents: findings (2026-12-30)
+
+**Status:** open. Found while writing the unit tests of SkTorrent, where most of them have a FIXME.
+Only the first one matters for our users.
+
+- **The proxy is ignored:** `setProxy` gives the host and the port to libtorrent, never the type of
+  the proxy, which is `none` by default. The torrents connect directly and the peers see the
+  address of the user. In the tests the proxy gets no request, and gets them all once
+  `settings_pack::proxy_type` is `http`. MotionBox has a page for this proxy.
+- **Second file of a torrent:** `getTorrent` with a url returns the torrent of `url#2` when that one
+  is already loading, because the index isn't compared.
+- **Torrent that didn't load:** it's not deleted when the engine has no session yet, it stays in
+  memory until we quit.
+- **Loading again while starting:** `loadSource` with another time keeps the `starting` state
+  instead of `resuming`. This only changes the label.
+- **File left open:** `WTorrentThread` doesn't close its file when the hook is deleted while it
+  plays, only when it stops.
