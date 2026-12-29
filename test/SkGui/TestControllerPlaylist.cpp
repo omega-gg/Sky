@@ -483,13 +483,13 @@ void TestControllerPlaylist::create()
 
     QCOMPARE(folder->type(), WLibraryItem::Folder);
 
-    folder->tryDelete();
+    delete folder;
 
     WPlaylist * playlist = Controller::createPlaylist(WLibraryItem::PlaylistFeed);
 
     QCOMPARE(playlist->type(), WLibraryItem::PlaylistFeed);
 
-    playlist->tryDelete();
+    delete playlist;
 }
 
 //-------------------------------------------------------------------------------------------------

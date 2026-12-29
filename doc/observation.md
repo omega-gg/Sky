@@ -242,6 +242,9 @@ them crashes in our applications.
   not affected.
 - **Count of a tab:** `WTabTrack::pushBookmark` only sends `countChanged` when it removes a
   bookmark. Our applications don't use it.
+- **Folder without an id:** `getFolderRoot` reads the first id of every folder, so
+  `getLibraryItem` crashes when one of them never got an id. Our applications give one to each
+  folder that they create.
 - **Not used by the applications:** `setSelectedTracks` selects the first tracks, a folder accepts
   two items with the same id, a simple item says it's a folder, the watchers get the type instead
   of the index when a type changes, `moveAt` and `moveTrack` accept an index past the end, the
