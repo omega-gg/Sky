@@ -101,9 +101,6 @@ void TestImageFilterMask::create()
 
     QCOMPARE(filter.radius(), 4);
 
-    // FIXME: The radius emits widthChanged.
-    QEXPECT_FAIL("", "The radius emits the wrong signal", Continue);
-
     QCOMPARE(spyRadius.count(), 1);
 }
 

@@ -282,7 +282,7 @@ void WImageFilterMask::setRadius(int radius)
 
     refreshFilter();
 
-    emit widthChanged();
+    emit radiusChanged();
 }
 
 //-------------------------------------------------------------------------------------------------
