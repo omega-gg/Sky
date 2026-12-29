@@ -2,4 +2,7 @@ TEMPLATE = subdirs
 
 SUBDIRS = SkCore \
           SkBackend \
-          SkGui
+          SkGui \
+          SkBarcode
+
+greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += SkMultimedia
