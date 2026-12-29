@@ -33,7 +33,9 @@ SOURCES += TestAbstractBackend.cpp \
            TestControllerPlaylist.cpp \
            TestControllerPlaylistData.cpp \
            TestControllerPlaylistLoad.cpp \
+           TestControllerView.cpp \
            TestDeclarativeAnimated.cpp \
+           TestDeclarativeApplication.cpp \
            TestDeclarativeBorderImage.cpp \
            TestDeclarativeContextualPage.cpp \
            TestDeclarativeImage.cpp \
@@ -68,7 +70,12 @@ SOURCES += TestAbstractBackend.cpp \
            TestSubtitle.cpp \
            TestTabTrack.cpp \
            TestTabsTrack.cpp \
-           TestTrack.cpp
+           TestTrack.cpp \
+           TestView.cpp \
+           TestViewDrag.cpp \
+           TestViewInput.cpp \
+           TestViewResizer.cpp \
+           TestWindow.cpp
 
 OTHER_FILES += QtWebView/WebView.qml \
                QtWebView/qmldir

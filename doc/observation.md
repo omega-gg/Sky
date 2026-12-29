@@ -326,3 +326,24 @@ None of them shows in our applications.
 - **Animation started again:** `WDeclarativeAnimated::start` never stops once the animation has
   ended, `restart` does.
 - **Noise:** `WDeclarativeNoise` doesn't initialize its fill mode.
+
+## Views and windows: findings (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of SkGui, where most of them have a FIXME.
+Only the first one can show in our applications.
+
+- **Minimized and maximized:** when a maximized window is minimized, `activate` brings it back to
+  its normal size. MotionBox and MotionMonkey call it when they get a message, a link opened from
+  another application for instance. We saw it in the tests, not yet on a real window.
+- **Shot without a size:** `takeShot` and `saveShot` only replace the `-1` sizes on Windows. The
+  image is empty on Linux and macOS. Our QML calls `saveShot` this way for the store screenshots.
+- **Close without a fade:** `WView` closes itself inside its close event and Qt ignores it, so the
+  window stays open. All our applications have the fade.
+- **Second item:** `WView::setItem` deletes the former item and keeps its pointer, so the next call
+  crashes. Nothing calls it twice.
+- **Maximum size:** `setMaximumSize` does nothing when we give both a width and a height.
+- **Size signals:** `widthChanged`, `heightChanged`, `xChanged` and `yChanged` are only sent by our
+  own functions, not when the user resizes or moves the window. A binding on `window.width` doesn't
+  update, our QML only reads it inside functions.
+- **Simulated move:** `mouseMove` with a button is a new press for Qt 6, so the item under the
+  mouse doesn't get a drag. A real one has no button and keeps the pressed ones in `buttons`.

@@ -53,6 +53,19 @@ public: // Interface
     {
         return grabWindow().pixelColor(x, y);
     }
+
+    // NOTE: A move with the left button down. The position is on the screen.
+    void mouseDrag(int x, int y)
+    {
+        QPoint global(x, y);
+
+        QCursor::setPos(global);
+
+        QMouseEvent event(QEvent::MouseMove, mapFromGlobal(global), global, Qt::NoButton,
+                          Qt::LeftButton, Qt::NoModifier);
+
+        QCoreApplication::sendEvent(this, &event);
+    }
 };
 
 #endif // TESTITEM_H
