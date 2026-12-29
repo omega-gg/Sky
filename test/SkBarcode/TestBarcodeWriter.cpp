@@ -58,6 +58,7 @@ private slots:
 
     void writeTag       ();
     void writeTagCover  ();
+    void writeTagGray   ();
     void writeTagMissing();
     void writeTagFile   ();
 
@@ -71,8 +72,6 @@ private slots:
 
     void generateCover_data();
     void generateCover     ();
-
-    void coverGray();
 
 private: // Functions
     QString write(const QString & name, const QImage & image);
@@ -340,6 +339,26 @@ void TestBarcodeWriter::writeTagCover()
     QCOMPARE(WBarcodeReader::read(data.image), data.text);
 }
 
+// NOTE: The cover of a black and white video.
+void TestBarcodeWriter::writeTagGray()
+{
+    QImage image = cover(10, 10).scaled(1920, 1080).convertToFormat(QImage::Format_Grayscale8);
+
+    WBarcodeTag parameters;
+
+    parameters.cover = write("gray.png", image);
+
+    parameters.size = 256;
+
+    WBarcodeData data = WBarcodeWriter::writeTag("a", _background, parameters);
+
+    // NOTE: The black bars are removed.
+    QCOMPARE(data.image.pixelColor(256,   5), QColor(Qt::white));
+    QCOMPARE(data.image.pixelColor(256, 506), QColor(Qt::white));
+
+    QCOMPARE(WBarcodeReader::read(data.image), data.text);
+}
+
 void TestBarcodeWriter::writeTagMissing()
 {
     WBarcodeTag parameters;
@@ -490,18 +509,6 @@ void TestBarcodeWriter::generateCover()
     QCOMPARE(WBarcodeWriter::getBarBottom(image), bottom);
 
     QCOMPARE(WBarcodeWriter::generateCover(image).size(), QSize(64, height));
-}
-
-// NOTE: The cover of a black and white video. We don't call getBarBottom because it reads after
-//       the end of the image, and crashes with a large one.
-void TestBarcodeWriter::coverGray()
-{
-    QImage image = cover(10, 10).convertToFormat(QImage::Format_Grayscale8);
-
-    // FIXME: We read the lines as if they were in 32 bits.
-    QEXPECT_FAIL("", "The gray images are not supported", Continue);
-
-    QCOMPARE(WBarcodeWriter::getBarTop(image), 10);
 }
 
 W_TEST(TestBarcodeWriter)

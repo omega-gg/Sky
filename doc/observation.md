@@ -351,12 +351,8 @@ Only the first one can show in our applications.
 ## Barcodes and camera filter: findings (2026-12-29)
 
 **Status:** open. Found while writing the unit tests of SkBarcode and SkMultimedia, where they have
-a FIXME. Only the first one can show in our applications.
+a FIXME. None of them shows in our applications.
 
-- **Gray cover:** `WBarcodeWriter::getBarTop` and `getBarBottom` read the cover as a 32 bits image.
-  With a grayscale one they find the wrong bars and read after the end of the image. Saving a tag
-  with a 1920x1080 gray cover crashes, a 1280x720 one doesn't. None of our 720 cached covers is
-  gray. The fix is to convert the cover to `Format_RGB32` in `writeTag`.
 - **Camera frame that we can't read:** `WFilterBarcode` waits for the end of a scan that never
   started, so it stops reading codes until the page is opened again. We didn't find a case where Qt
   sends such a frame to our camera page.
