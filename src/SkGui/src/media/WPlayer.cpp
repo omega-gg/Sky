@@ -1255,14 +1255,14 @@ void WPlayerPrivate::onTabDestroyed()
 {
     Q_Q(WPlayer);
 
+    tab = NULL;
+
     if (backend)
     {
         timer.stop();
 
         backendInterface->stop();
     }
-
-    tab = NULL;
 
     emit q->tabChanged();
 }

@@ -248,15 +248,10 @@ them crashes in our applications.
   label of a playlist without a folder is not loaded, and a track does not support a `vbml:run`
   source.
 
-## Player: two crashes with the tabs and the shuffle (2026-12-29)
+## Player: a crash with the shuffle (2026-12-29)
 
-**Status:** open. Found while writing the unit tests of `WPlayer`, where each one has a FIXME.
+**Status:** open. Found while writing the unit tests of `WPlayer`, where it has a FIXME.
 Reproduced in the tests, not in the applications.
-
-**Closing the playing tab:** when we play in a tab, look at another one and close the first with
-its cross, `WPlayerPrivate::onTabDestroyed` stops the backend while the player still has the
-destroyed tab. The player reads freed memory, then ends up without a tab. The tab should be
-cleared before stopping the backend.
 
 **Shuffle:** the player only watches its playlist, or stops watching it, when the playlist changes
 while the shuffle is on. MotionBox turns the shuffle off when it stops playing, so a playlist can

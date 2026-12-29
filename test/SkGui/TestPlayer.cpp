@@ -1700,15 +1700,28 @@ void TestPlayer::tabsDestroyed()
 {
     WTabsTrack * tabs = new WTabsTrack;
 
-    WTabTrack * tab = tabs->addTab()->toTabTrack();
+    WTabTrack * tabA = tabs->addTab()->toTabTrack();
+    WTabTrack * tabB = tabs->addTab()->toTabTrack();
 
-    tab->pushBookmark(WBookmarkTrack(WTrack("a")));
+    tabA->pushBookmark(WBookmarkTrack(WTrack("a")));
+    tabB->pushBookmark(WBookmarkTrack(WTrack("b")));
+
+    tabs->setCurrentIndex(0);
 
     _player->setBackend(_backend);
     _player->setTabs   (tabs);
 
-    // FIXME: Closing the tab that we are playing when another one is selected uses the tab after
-    //        it's destroyed.
+    _player->play();
+
+    tabs->setCurrentIndex(1);
+
+    // NOTE: Closing the tab that we are playing.
+    tabs->deleteAt(0);
+
+    QTRY_VERIFY(_player->isStopped());
+
+    QCOMPARE(_player->tab   (), tabB);
+    QCOMPARE(_player->source(), QString("b"));
 
     QSignalSpy spy(_player, SIGNAL(tabsChanged()));
 
