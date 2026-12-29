@@ -237,6 +237,11 @@ them crashes in our applications.
   the history loads it again, nothing else.
 - **Going back to an item right away:** the item that was just left is about to be deleted, so the
   folder loses its current item. This only happens within the same call.
+- **Tabs saved before Sky 2.0.0-6:** `WTabTrack_patch` looks for a `<tabs>` element that is only
+  in the list of tabs, so the files older than September 2024 give an empty tab. The playlists are
+  not affected.
+- **Count of a tab:** `WTabTrack::pushBookmark` only sends `countChanged` when it removes a
+  bookmark. Our applications don't use it.
 - **Not used by the applications:** `setSelectedTracks` selects the first tracks, a folder accepts
   two items with the same id, a simple item says it's a folder, the watchers get the type instead
   of the index when a type changes, `moveAt` and `moveTrack` accept an index past the end, the

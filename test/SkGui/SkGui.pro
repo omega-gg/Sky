@@ -14,6 +14,7 @@ INCLUDEPATH += $$SK/include/SkGui
 HEADERS += TestBackend.h
 
 SOURCES += TestBackendNet.cpp \
+           TestBookmarkTrack.cpp \
            TestChapter.cpp \
            TestControllerPlaylist.cpp \
            TestControllerPlaylistData.cpp \
@@ -22,6 +23,8 @@ SOURCES += TestBackendNet.cpp \
            TestLoaderPlaylist.cpp \
            TestPlaylist.cpp \
            TestSubtitle.cpp \
+           TestTabTrack.cpp \
+           TestTabsTrack.cpp \
            TestTrack.cpp
 
 CONFIG(debug, debug|release) {
