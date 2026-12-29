@@ -11,16 +11,25 @@ DEFINES += TEST_GUI
 
 INCLUDEPATH += $$SK/include/SkGui
 
-HEADERS += TestBackend.h
+HEADERS += TestBackend.h \
+           TestPlayerBackend.h
 
-SOURCES += TestBackendNet.cpp \
+SOURCES += TestAbstractBackend.cpp \
+           TestAbstractHook.cpp \
+           TestAccountBackend.cpp \
+           TestAccountList.cpp \
+           TestAccountPush.cpp \
+           TestBackendNet.cpp \
            TestBookmarkTrack.cpp \
            TestChapter.cpp \
            TestControllerPlaylist.cpp \
            TestControllerPlaylistData.cpp \
            TestControllerPlaylistLoad.cpp \
+           TestHookOutput.cpp \
            TestLibraryFolder.cpp \
+           TestLoaderAccount.cpp \
            TestLoaderPlaylist.cpp \
+           TestPlayer.cpp \
            TestPlaylist.cpp \
            TestSubtitle.cpp \
            TestTabTrack.cpp \

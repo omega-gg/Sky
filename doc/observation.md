@@ -247,3 +247,36 @@ them crashes in our applications.
   of the index when a type changes, `moveAt` and `moveTrack` accept an index past the end, the
   label of a playlist without a folder is not loaded, and a track does not support a `vbml:run`
   source.
+
+## Player: two crashes with the tabs and the shuffle (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of `WPlayer`, where each one has a FIXME.
+Reproduced in the tests, not in the applications.
+
+**Closing the playing tab:** when we play in a tab, look at another one and close the first with
+its cross, `WPlayerPrivate::onTabDestroyed` stops the backend while the player still has the
+destroyed tab. The player reads freed memory, then ends up without a tab. The tab should be
+cleared before stopping the backend.
+
+**Shuffle:** the player only watches its playlist, or stops watching it, when the playlist changes
+while the shuffle is on. MotionBox turns the shuffle off when it stops playing, so a playlist can
+stay watched after the player left it. The application then crashes when a track is added to it or
+removed from it. Steps: play with the shuffle on, choose a track in another playlist, stop, go to
+a tab without a playlist, play, then change the first playlist. `setShuffle` should register and
+unregister the watcher.
+
+## Player, hooks and accounts: smaller findings (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of SkGui. None of them crashes in our
+applications.
+
+- **Subtitles of a connected player:** `WHookOutput` reads the subtitles that the player sends but
+  never adds them to its list, so the list is always empty.
+- **Shuffle and new tracks:** the tracks added to a playlist are not played, because the player
+  reads them before they are inserted.
+- **Playlist without tabs:** a player that gets its playlist directly crashes when we clear it or
+  remove its current track. The applications give their playlists to the tabs.
+- **Not used by the applications:** `settingsChanged` is not sent when a setting is removed, the
+  values returned by `filterChapters` and `filterAmbient` are ignored, `trackFromString` loses a
+  name that contains a separator, removing the timeout during a pause stops the player, and
+  `WBackendTrack` declares `trackFromString` and `trackToString` without defining them.

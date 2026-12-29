@@ -116,6 +116,21 @@ public: // WBackendNet reimplementation
         return item;
     }
 
+    /* virtual */ QVariantMap getAccount() const
+    {
+        QVariantMap account;
+
+        // NOTE: Only this backend has an account.
+        if (_id != "test") return account;
+
+        account.insert("login", true);
+
+        account.insert("feeds",     QStringList("Feed"));
+        account.insert("playlists", QStringList("List"));
+
+        return account;
+    }
+
     /* virtual */ QString getTrackId(const QString & url) const
     {
         return getName(url, "track");
@@ -187,6 +202,9 @@ public: // WBackendNet reimplementation
     {
         // NOTE: Only the search engine supports every label.
         if (label == "none" && _id != "search") return WBackendNetQuery();
+
+        // NOTE: The queries without a label are for the account.
+        if (label.isEmpty() && _id != "test") return WBackendNetQuery();
 
         return createQuery(method + '/' + label + '/' + q + t);
     }
@@ -279,6 +297,28 @@ public: // WBackendNet reimplementation
         return reply;
     }
 
+    /* virtual */ WBackendNetAccount extractAccount(const QByteArray & data,
+                                                    const WBackendNetQuery &) const
+    {
+        WBackendNetAccount reply;
+
+        QVariantHash account;
+
+        foreach (const QString & key, QStringList() << "name" << "code" << "link")
+        {
+            if (data.contains(key.toUtf8() + ": ")) account.insert(key, value(data, key));
+        }
+
+        reply.account = account;
+
+        reply.error = value(data, "error");
+        reply.next  = value(data, "next");
+
+        if (data.contains("expiry")) reply.expiry = QDateTime::currentDateTime();
+
+        return reply;
+    }
+
     /* virtual */ void queryFailed(const WBackendNetQuery & query)
     {
         calls.append("failed " + getPath(query));
@@ -302,6 +342,11 @@ public: // WBackendNet reimplementation
     /* virtual */ void applyItem(const WBackendNetQuery & query, const WBackendNetItem &)
     {
         calls.append("item " + getPath(query));
+    }
+
+    /* virtual */ void applyAccount(const WBackendNetAccount & account)
+    {
+        calls.append("account " + account.account.toHash().value("name").toString());
     }
 
 private: // Functions
