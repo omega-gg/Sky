@@ -59,6 +59,10 @@ WPlayerPrivate::WPlayerPrivate(WPlayer * p) : WPrivate(p) {}
 
 /* virtual */ WPlayerPrivate::~WPlayerPrivate()
 {
+    Q_Q(WPlayer);
+
+    if (playlist) playlist->unregisterWatcher(q);
+
     if (backend) backend->deleteBackend();
 }
 
@@ -329,7 +333,7 @@ void WPlayerPrivate::clearPlaylistAndTabs()
 
     if (playlist)
     {
-        if (shuffle) playlist->unregisterWatcher(q);
+        playlist->unregisterWatcher(q);
 
         QObject::disconnect(playlist, 0, q, 0);
 
@@ -376,7 +380,7 @@ void WPlayerPrivate::setPlaylist(WPlaylist * playlist)
 {
     if (this->playlist == playlist) return;
 
-    if (shuffle && this->playlist)
+    if (this->playlist)
     {
         Q_Q(WPlayer);
 

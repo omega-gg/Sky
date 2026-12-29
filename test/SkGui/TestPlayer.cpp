@@ -1314,10 +1314,25 @@ void TestPlayer::shufflePlaylist()
 
     QVERIFY(_player->hasNextTrack() == false);
 
-    // FIXME: Adding or removing a track in the first playlist crashes the player, because it still
-    //        watches it.
+    // NOTE: The player left this playlist.
+    _playlist->addSource  ("e");
+    _playlist->removeTrack(4);
 
-    _player->setTabs(NULL);
+    _player->stop();
+
+    tabs.setCurrentIndex(0);
+
+    QCOMPARE(_player->playlist(), _playlist);
+
+    // NOTE: The player deletes its backend.
+    delete _player;
+
+    _player  = NULL;
+    _backend = NULL;
+
+    _playlist->addSource("e");
+
+    QCOMPARE(_playlist->count(), 5);
 }
 
 //-------------------------------------------------------------------------------------------------

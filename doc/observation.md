@@ -248,18 +248,6 @@ them crashes in our applications.
   label of a playlist without a folder is not loaded, and a track does not support a `vbml:run`
   source.
 
-## Player: a crash with the shuffle (2026-12-29)
-
-**Status:** open. Found while writing the unit tests of `WPlayer`, where it has a FIXME.
-Reproduced in the tests, not in the applications.
-
-**Shuffle:** the player only watches its playlist, or stops watching it, when the playlist changes
-while the shuffle is on. MotionBox turns the shuffle off when it stops playing, so a playlist can
-stay watched after the player left it. The application then crashes when a track is added to it or
-removed from it. Steps: play with the shuffle on, choose a track in another playlist, stop, go to
-a tab without a playlist, play, then change the first playlist. `setShuffle` should register and
-unregister the watcher.
-
 ## Player, hooks and accounts: smaller findings (2026-12-29)
 
 **Status:** open. Found while writing the unit tests of SkGui. None of them crashes in our
@@ -269,6 +257,11 @@ applications.
   never adds them to its list, so the list is always empty.
 - **Shuffle and new tracks:** the tracks added to a playlist are not played, because the player
   reads them before they are inserted.
+- **Shuffle and removed tracks:** the player only follows the changes of its playlist when it got
+  this playlist with the shuffle on. Otherwise it can still pick a removed track, and nothing
+  plays. When it does follow them, `beginTracksRemove` compares a position in the shuffle history
+  with a position in the playlist, so the shuffle can stop too early. Both have to be fixed before
+  we register the player in `setShuffle`.
 - **Playlist without tabs:** a player that gets its playlist directly crashes when we clear it or
   remove its current track. The applications give their playlists to the tabs.
 - **Not used by the applications:** `settingsChanged` is not sent when a setting is removed, the
