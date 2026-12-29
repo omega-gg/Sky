@@ -8,6 +8,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# NOTE: A new push cancels the build of the previous one.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -93,6 +98,9 @@ jobs:
 # macOS
 #--------------------------------------------------------------------------------------------------
 
+# NOTE: GitHub has few Macs and cancels the jobs that wait too long. The macOS and iOS jobs run one
+#       after the other, even when the previous one fails.
+
   macOS_qt5:
     needs: release
     runs-on: macos-15
@@ -106,7 +114,8 @@ jobs:
         gh release upload build ../Sky-macOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
 
   macOS_qt6:
-    needs: release
+    needs: macOS_qt5
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
@@ -123,7 +132,8 @@ jobs:
 #--------------------------------------------------------------------------------------------------
 
   iOS_qt5:
-    needs: release
+    needs: macOS_qt6
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
@@ -135,7 +145,8 @@ jobs:
         gh release upload build ../Sky-iOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
 
   iOS_qt6:
-    needs: release
+    needs: iOS_qt5
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
