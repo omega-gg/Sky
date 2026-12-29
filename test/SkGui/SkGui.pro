@@ -9,7 +9,12 @@ greaterThan(QT_MAJOR_VERSION, 5): QT += core5compat
 # NOTE: This creates a graphical application in main.cpp.
 DEFINES += TEST_GUI
 
-INCLUDEPATH += $$SK/include/SkGui
+INCLUDEPATH += $$SK/include/SkGui \
+               $$SK/include/$$QTX \
+               $$SK/include/$$QTX/QtCore \
+               $$SK/include/$$QTX/QtGui \
+               $$SK/include/$$QTX/QtQml \
+               $$SK/include/$$QTX/QtQuick
 
 HEADERS += TestBackend.h \
            TestModel.h \
@@ -20,6 +25,7 @@ SOURCES += TestAbstractBackend.cpp \
            TestAccountBackend.cpp \
            TestAccountList.cpp \
            TestAccountPush.cpp \
+           TestActionCue.cpp \
            TestBackendNet.cpp \
            TestBookmarkTrack.cpp \
            TestChapter.cpp \
@@ -27,9 +33,14 @@ SOURCES += TestAbstractBackend.cpp \
            TestControllerPlaylistData.cpp \
            TestControllerPlaylistLoad.cpp \
            TestHookOutput.cpp \
+           TestImageFilter.cpp \
+           TestImageFilterColor.cpp \
+           TestImageFilterMask.cpp \
+           TestInputCue.cpp \
            TestLibraryFolder.cpp \
            TestLoaderAccount.cpp \
            TestLoaderPlaylist.cpp \
+           TestLoaderWeb.cpp \
            TestModelCompletionGoogle.cpp \
            TestModelContextual.cpp \
            TestModelLibraryFolder.cpp \
@@ -38,12 +49,16 @@ SOURCES += TestAbstractBackend.cpp \
            TestModelPlaylist.cpp \
            TestModelRange.cpp \
            TestModelTabs.cpp \
+           TestPixmapCache.cpp \
            TestPlayer.cpp \
            TestPlaylist.cpp \
            TestSubtitle.cpp \
            TestTabTrack.cpp \
            TestTabsTrack.cpp \
            TestTrack.cpp
+
+OTHER_FILES += QtWebView/WebView.qml \
+               QtWebView/qmldir
 
 CONFIG(debug, debug|release) {
     LIBS += -lSkGuiD

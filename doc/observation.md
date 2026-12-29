@@ -286,3 +286,18 @@ them happens in our applications.
   `setScale` divides by zero. Our sliders and scroll bars start at zero and have no scale.
 - **Loading after an error:** `WModelCompletionGoogle` stays in the loading state when a query
   fails. `ListCompletion` doesn't use this property.
+
+## Images and cues: findings (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of SkGui, where the first three have a FIXME.
+None of them shows in our applications.
+
+- **Cue without a delay:** `WActionCue::start(0)` ends before we set the cue active, so `isActive`
+  stays true until the next action. MotionBox does it when it hides the panel to add a track, but
+  nothing reads `isActive` and the next actions still run.
+- **Size of the image cache:** when an image is shown but already out of the cache, `removePath`
+  removes its size a second time. The cache then keeps a few more images than its maximum.
+- **Radius of a mask:** `WImageFilterMask::setRadius` sends `widthChanged` instead of
+  `radiusChanged`.
+- **Gradient with three colors or more:** `WImageFilterColor` starts again from the exact color of
+  each stop, so the colors in between can be off by one pixel.
