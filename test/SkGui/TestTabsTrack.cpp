@@ -602,6 +602,12 @@ void TestTabsTrack::save()
 
     QCOMPARE(tabsB.currentIndex(), 2);
 
+    // NOTE Windows: We can't remove a file while it's loading.
+    for (int i = 0; i < 3; i++)
+    {
+        QTRY_VERIFY(tabsB.tabAt(i)->isLoaded());
+    }
+
     // NOTE: The files are removed with their tabs.
     QString path = wControllerPlaylist->pathStorageTabs() + "/1";
 

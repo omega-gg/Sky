@@ -12,6 +12,7 @@ DEFINES += TEST_GUI
 INCLUDEPATH += $$SK/include/SkGui
 
 HEADERS += TestBackend.h \
+           TestModel.h \
            TestPlayerBackend.h
 
 SOURCES += TestAbstractBackend.cpp \
@@ -29,6 +30,14 @@ SOURCES += TestAbstractBackend.cpp \
            TestLibraryFolder.cpp \
            TestLoaderAccount.cpp \
            TestLoaderPlaylist.cpp \
+           TestModelCompletionGoogle.cpp \
+           TestModelContextual.cpp \
+           TestModelLibraryFolder.cpp \
+           TestModelList.cpp \
+           TestModelOutput.cpp \
+           TestModelPlaylist.cpp \
+           TestModelRange.cpp \
+           TestModelTabs.cpp \
            TestPlayer.cpp \
            TestPlaylist.cpp \
            TestSubtitle.cpp \

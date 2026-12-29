@@ -271,3 +271,18 @@ applications.
   values returned by `filterChapters` and `filterAmbient` are ignored, `trackFromString` loses a
   name that contains a separator, removing the timeout during a pause stops the player, and
   `WBackendTrack` declares `trackFromString` and `trackToString` without defining them.
+
+## Models: findings (2026-12-29)
+
+**Status:** open. Found while writing the unit tests of SkGui, where each one has a FIXME. None of
+them happens in our applications.
+
+- **Destroyed backend:** `WAbstractBackend` never calls `backendDestroyed`, so `WModelOutput` keeps
+  the deleted backend and uses it when it's deleted. Our applications play with a
+  `WBackendManager`, which stays in memory until the end.
+- **Moving a tab to the same place:** `WAbstractTabs::moveTab` crashes when a `WModelTabs` shows
+  the tabs. `TabsBrowser` checks it before the call.
+- **Range with a minimum:** `WModelRange` adds the minimum twice when it isn't zero, and the first
+  `setScale` divides by zero. Our sliders and scroll bars start at zero and have no scale.
+- **Loading after an error:** `WModelCompletionGoogle` stays in the loading state when a query
+  fails. `ListCompletion` doesn't use this property.
