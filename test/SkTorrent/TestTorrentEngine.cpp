@@ -248,11 +248,6 @@ int TestTorrentEngine::count() const
 
 void TestTorrentEngine::initTestCase()
 {
-#ifdef Q_OS_WIN
-    // NOTE: The session listens on every address, so Windows asks the user to allow it.
-    if (qEnvironmentVariableIsSet("CI") == false) QSKIP("This only runs on the CI");
-#endif
-
     _path = wControllerFile->pathStorage() + "/torrents";
 
     if (WControllerTorrent::instance()->isCreated() == false)
@@ -266,6 +261,12 @@ void TestTorrentEngine::init()
     _server = new TestServer;
     _seed   = new ServerSeed;
     _parent = new QObject;
+
+#ifdef Q_OS_WIN
+    // NOTE: The session listens on every address, so Windows asks the user to allow it.
+    //       We skip from here because Qt Test skips the next classes from initTestCase.
+    if (qEnvironmentVariableIsSet("CI") == false) QSKIP("This only runs on the CI");
+#endif
 }
 
 void TestTorrentEngine::cleanup()
