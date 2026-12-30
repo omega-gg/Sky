@@ -34,6 +34,14 @@
                                                                                         \
 static const bool test = (tests.append([]() -> QObject * { return new Class; }), true);
 
+// NOTE: The controllers are shared between the classes, so we create them once.
+#define W_TEST_CONTROLLER(Class)                 \
+                                                 \
+    if (Class::instance()->isCreated() == false) \
+    {                                            \
+        W_CREATE_CONTROLLER(Class);              \
+    }
+
 //-------------------------------------------------------------------------------------------------
 // Global variables
 

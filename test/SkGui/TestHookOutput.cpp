@@ -148,10 +148,7 @@ void TestHookOutput::reply(WBroadcastReply::Type type, const QStringList & param
 
 void TestHookOutput::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestHookOutput::init()

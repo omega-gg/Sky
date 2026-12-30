@@ -116,10 +116,7 @@ bool TestDeclarativeScanner::compare(const QPointF & pointA, const QPointF & poi
 
 void TestDeclarativeScanner::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestDeclarativeScanner::init()

@@ -199,10 +199,7 @@ void TestPlayer::message(WBroadcastMessage::Type type, const QString & text)
 
 void TestPlayer::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     sk->setName("Test");
 

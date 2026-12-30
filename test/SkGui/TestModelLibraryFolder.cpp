@@ -109,10 +109,7 @@ QString TestModelLibraryFolder::textFiltered() const
 
 void TestModelLibraryFolder::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestModelLibraryFolder::init()

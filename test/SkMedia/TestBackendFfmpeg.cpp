@@ -145,15 +145,8 @@ bool TestBackendFfmpeg::wait(WAbstractBackend::FrameState state, int gray)
 
 void TestBackendFfmpeg::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
-
-    if (WControllerMedia::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerMedia);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
+    W_TEST_CONTROLLER(WControllerMedia);
 
     QString path = _dir.path();
 

@@ -96,10 +96,7 @@ QByteArray TestControllerPlaylistData::vbml(const QString & text) const
 
 void TestControllerPlaylistData::initTestCase()
 {
-    if (Controller::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 //-------------------------------------------------------------------------------------------------

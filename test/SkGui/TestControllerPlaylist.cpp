@@ -125,10 +125,7 @@ private slots:
 
 void TestControllerPlaylist::initTestCase()
 {
-    if (Controller::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 //-------------------------------------------------------------------------------------------------

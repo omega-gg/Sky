@@ -168,10 +168,7 @@ void TestBackendNet::onItem(QIODevice * device, const WBackendNetItem & item)
 
 void TestBackendNet::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 //-------------------------------------------------------------------------------------------------

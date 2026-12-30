@@ -125,10 +125,7 @@ void TestLoaderPlaylist::addRelated(const QString & name, const QByteArray & sou
 
 void TestLoaderPlaylist::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     // NOTE: Every url is a query when this is empty.
     sk->setApplicationUrl("http://app.gg");

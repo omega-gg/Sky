@@ -211,15 +211,8 @@ QString TestBackendManager::text() const
 
 void TestBackendManager::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
-
-    if (WControllerMedia::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerMedia);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
+    W_TEST_CONTROLLER(WControllerMedia);
 }
 
 void TestBackendManager::init()

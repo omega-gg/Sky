@@ -154,15 +154,8 @@ QString TestControllerMediaVbml::context(const QByteArray & text)
 
 void TestControllerMediaVbml::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
-
-    if (WControllerMedia::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerMedia);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
+    W_TEST_CONTROLLER(WControllerMedia);
 }
 
 void TestControllerMediaVbml::init()

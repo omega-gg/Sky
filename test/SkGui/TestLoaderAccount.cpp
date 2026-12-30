@@ -63,10 +63,7 @@ private: // Variables
 
 void TestLoaderAccount::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestLoaderAccount::init()

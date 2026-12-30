@@ -231,10 +231,7 @@ QString TestPlaylist::text() const
 
 void TestPlaylist::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     // NOTE: The name is the root element of the file.
     sk->setName("Test");

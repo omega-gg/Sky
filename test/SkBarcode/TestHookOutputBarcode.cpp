@@ -75,10 +75,7 @@ private: // Variables
 
 void TestHookOutputBarcode::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestHookOutputBarcode::init()

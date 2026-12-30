@@ -122,10 +122,7 @@ void TestBackendUniversal::load(const QByteArray & data)
 
 void TestBackendUniversal::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     fileName = dir.path() + "/test.vbml";
 

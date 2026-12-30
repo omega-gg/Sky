@@ -116,10 +116,7 @@ QVariant TestBackendScript::run(const QString & text, const QVariant & data) con
 
 void TestBackendScript::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 //-------------------------------------------------------------------------------------------------

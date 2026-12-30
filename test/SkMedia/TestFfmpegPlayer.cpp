@@ -318,10 +318,7 @@ bool TestFfmpegPlayer::waitGray(int gray)
 
 void TestFfmpegPlayer::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     QString path = _dir.path();
 

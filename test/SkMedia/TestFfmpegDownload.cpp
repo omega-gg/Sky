@@ -120,10 +120,7 @@ QByteArray TestFfmpegDownload::read(const QString & name) const
 
 void TestFfmpegDownload::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 }
 
 void TestFfmpegDownload::init()

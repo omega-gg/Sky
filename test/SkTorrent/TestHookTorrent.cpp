@@ -211,10 +211,7 @@ bool TestHookTorrent::wait(QTcpSocket * socket, int length)
 
 void TestHookTorrent::initTestCase()
 {
-    if (WControllerPlaylist::instance()->isCreated() == false)
-    {
-        W_CREATE_CONTROLLER(WControllerPlaylist);
-    }
+    W_TEST_CONTROLLER(WControllerPlaylist);
 
     if (WControllerTorrent::instance()->isCreated() == false)
     {
