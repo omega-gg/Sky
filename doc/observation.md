@@ -399,6 +399,12 @@ None of them matters for our users.
   the next ones. We found no VBML like this.
 - **VBML inside a VBML:** when the second one is longer than its source, we play all of it.
 - **Ambient:** it's missing when a timeline comes from the cache after a redirection.
+- **Backend manager:** `backendDelete` returns false and nothing calls `deleteNow`, so a deleted
+  manager stays in memory. Our applications only have one, until they quit.
+- **End of a slice:** `WBackendManager` can start its timer with a negative interval. Qt prints a
+  warning and uses 1 ms.
+- **Reload timeout:** the comment of `BACKENDMANAGER_TIMEOUT_RELOAD` says 3 minutes, it's 30
+  seconds.
 
 ## QWindowKit: a pull request to send (2026-12-30)
 

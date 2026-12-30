@@ -20,11 +20,17 @@ INCLUDEPATH += ../SkGui \
                $$SK/include/$$QTX/QtQml \
                $$SK/include/$$QTX/QtQuick
 
-HEADERS += ../SkGui/TestBackend.h
+HEADERS += ../SkGui/TestBackend.h \
+           TestWave.h
 
-SOURCES += TestBackendSubtitle.cpp \
+SOURCES += TestBackendManager.cpp \
+           TestBackendSubtitle.cpp \
+           TestChromecast.cpp \
+           TestChromecastScanner.cpp \
            TestControllerMedia.cpp \
-           TestControllerMediaVbml.cpp
+           TestControllerMediaVbml.cpp \
+           TestFfmpegDownload.cpp \
+           TestMediaDownload.cpp
 
 CONFIG(debug, debug|release) {
     LIBS += -lSkGuiD -lSkBackendD -lSkMediaD
