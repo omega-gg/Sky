@@ -354,14 +354,7 @@ void WTorrentEnginePrivate::applyAll()
         pack.set_int(settings_pack::download_rate_limit, download);
     }
 
-    if (proxyEmpty == false)
-    {
-        pack.set_str(settings_pack::proxy_hostname, proxyHost.C_STR);
-        pack.set_int(settings_pack::proxy_port,     proxyPort);
-
-        pack.set_str(settings_pack::proxy_username, proxyUser    .C_STR);
-        pack.set_str(settings_pack::proxy_password, proxyPassword.C_STR);
-    }
+    if (proxyEmpty == false) setProxy(&pack);
 
     mutexB.unlock();
 
@@ -390,11 +383,7 @@ void WTorrentEnginePrivate::applyProxy()
 
     mutexB.lock();
 
-    pack.set_str(settings_pack::proxy_hostname, proxyHost.C_STR);
-    pack.set_int(settings_pack::proxy_port,     proxyPort);
-
-    pack.set_str(settings_pack::proxy_username, proxyUser    .C_STR);
-    pack.set_str(settings_pack::proxy_password, proxyPassword.C_STR);
+    setProxy(&pack);
 
     mutexB.unlock();
 
@@ -410,6 +399,25 @@ void WTorrentEnginePrivate::applySizeMax()
     mutexB.unlock();
 
     cleanCache();
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void WTorrentEnginePrivate::setProxy(settings_pack * pack) const
+{
+    int type;
+
+    if      (proxyHost.isEmpty()) type = settings_pack::none;
+    else if (proxyUser.isEmpty()) type = settings_pack::http;
+    else                          type = settings_pack::http_pw;
+
+    pack->set_int(settings_pack::proxy_type, type);
+
+    pack->set_str(settings_pack::proxy_hostname, proxyHost.C_STR);
+    pack->set_int(settings_pack::proxy_port,     proxyPort);
+
+    pack->set_str(settings_pack::proxy_username, proxyUser    .C_STR);
+    pack->set_str(settings_pack::proxy_password, proxyPassword.C_STR);
 }
 
 //-------------------------------------------------------------------------------------------------

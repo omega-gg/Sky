@@ -132,7 +132,8 @@ private slots:
     void magnet       ();
     void magnetInvalid();
 
-    void proxy();
+    void proxy_data();
+    void proxy     ();
 
     void clearSource();
     void sizeMax    ();
@@ -543,28 +544,38 @@ void TestTorrentEngine::magnetInvalid()
 
 //-------------------------------------------------------------------------------------------------
 
+void TestTorrentEngine::proxy_data()
+{
+    QTest::addColumn<QString>   ("host");
+    QTest::addColumn<QByteArray>("header");
+
+    QTest::newRow("host") << "127.0.0.1" << QByteArray();
+
+    QTest::newRow("user") << "user@127.0.0.1"
+                          << "Proxy-Authorization: Basic "
+                             + QByteArray("user:password").toBase64();
+}
+
 void TestTorrentEngine::proxy()
 {
+    QFETCH(QString,    host);
+    QFETCH(QByteArray, header);
+
     TestServer server;
 
-    wControllerTorrent->setProxy("127.0.0.1", server.serverPort());
+    wControllerTorrent->setProxy(host, server.serverPort(), "password");
 
-    WTorrentReply * reply = get(create("proxy"));
+    get(create(QByteArray("proxy-") + QTest::currentDataTag()));
 
-    QVERIFY(reply);
-
-    QTest::qWait(1000);
-
-    // FIXME: We never give the type of the proxy to libtorrent, so it connects directly.
-    QEXPECT_FAIL("", "The proxy is not used", Continue);
-
-    QVERIFY(server.requests.count());
-
-    QEXPECT_FAIL("", "The proxy is not used", Continue);
-
-    QCOMPARE(_seed->requests.count(), 0);
+    bool ok = QTest::qWaitFor([&server]() { return server.requests.count(); });
 
     wControllerTorrent->clearProxy();
+
+    QVERIFY(ok);
+
+    QVERIFY(server.requests.first().contains(header));
+
+    QCOMPARE(_seed->requests.count(), 0);
 }
 
 //-------------------------------------------------------------------------------------------------

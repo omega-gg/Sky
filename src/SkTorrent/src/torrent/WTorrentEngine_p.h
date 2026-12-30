@@ -235,6 +235,8 @@ public: // Functions
     void applyProxy  ();
     void applySizeMax();
 
+    void setProxy(settings_pack * pack) const;
+
     torrent_info * loadInfo(const QByteArray & array) const;
 
     bool loadResume(WTorrentData * data, const QString & fileName) const;
