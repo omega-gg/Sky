@@ -105,4 +105,8 @@ CONFIG(debug, debug|release) {
     QMAKE_POST_LINK += install_name_tool -change libSkGui.dylib \
                        @loader_path/libSkGui.dylib $${DESTDIR}/lib$${TARGET}.dylib;
 }
+
+    QMAKE_POST_LINK += install_name_tool -change libtorrent-rasterbar.dylib.2.1.0 \
+                       @loader_path/libtorrent-rasterbar.dylib \
+                       $${DESTDIR}/lib$${TARGET}.dylib;
 }
