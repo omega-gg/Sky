@@ -410,6 +410,14 @@ WCacheThread::WCacheThread(WCache * cache, const QString & path, qint64 sizeMax)
     load();
 
     exec();
+
+    // NOTE: The timer never fires once the event loop is over so we save the index here.
+    if (timer->isActive())
+    {
+        timer->stop();
+
+        onSave();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -55,7 +55,8 @@ private slots:
     void sizeMax();
     void maxJobs();
 
-    void index();
+    void index    ();
+    void indexSave();
 
     void proxy();
 
@@ -464,6 +465,30 @@ void TestCache::index()
     QCOMPARE(file->urlCache(), path + "/1.txt");
 
     QCOMPARE(cache.getFileUrl("b"), path + "/3");
+}
+
+// NOTE: Deleting the cache saves the index without waiting for the timer.
+void TestCache::indexSave()
+{
+    QSignalSpy spyEmpty(cache, SIGNAL(emptyChanged()));
+
+    cache->addFile("a", "text");
+
+    QVERIFY(spyEmpty.wait());
+
+    QString path = cache->getFileUrl("a");
+
+    delete cache;
+
+    cache = new WCache(dir->path() + "/cache");
+
+    WCacheFile * file = cache->getFile("a");
+
+    QSignalSpy spy(file, SIGNAL(loaded(WCacheFile *)));
+
+    QVERIFY(spy.wait());
+
+    QCOMPARE(file->urlCache(), path);
 }
 
 void TestCache::proxy()
