@@ -1094,6 +1094,8 @@ WControllerFile::WControllerFile() : WController(new WControllerFilePrivate(this
 
     QTimer timer;
 
+    timer.setSingleShot(true);
+
     timer.start(10000); // 10 seconds
 
     while (d->isLoading() && timer.isActive())
