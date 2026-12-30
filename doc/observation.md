@@ -408,6 +408,8 @@ None of them matters for our users.
 - **Audio mode while paused:** the source loads again for this mode but it waits for the play, so we
   look like we are loading and `outputActive` is not updated. The playback goes on from the right
   time.
+- **VLC player deleted right away:** when we delete a `WBackendVlc` right after its creation, the
+  player has no backend yet and never tells it to delete itself, so it stays in memory.
 
 ## QWindowKit: a pull request to send (2026-12-30)
 

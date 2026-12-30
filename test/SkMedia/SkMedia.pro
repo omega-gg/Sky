@@ -27,6 +27,7 @@ HEADERS += ../SkGui/TestBackend.h \
 SOURCES += TestBackendFfmpeg.cpp \
            TestBackendManager.cpp \
            TestBackendSubtitle.cpp \
+           TestBackendVlc.cpp \
            TestBackendYuv.cpp \
            TestChromecast.cpp \
            TestChromecastScanner.cpp \
