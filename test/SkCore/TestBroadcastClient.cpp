@@ -404,6 +404,9 @@ void TestBroadcastClient::receive()
         replies.append(reply);
     });
 
+    // NOTE: We print the replies and GitHub takes an hour to show the long one.
+    QLoggingCategory::setFilterRules("default.debug=false");
+
     // NOTE: This one doesn't fit in a single packet.
     WBroadcastReply reply(WBroadcastReply::VBML, QStringList() << QString(1000000, 'a'));
 
@@ -418,6 +421,8 @@ void TestBroadcastClient::receive()
     socket->write(WBroadcastReply("CLEAR").generateData());
 
     QTRY_COMPARE(replies.count(), 2);
+
+    QLoggingCategory::setFilterRules(QString());
 
     QVERIFY(replies.at(0) == reply);
 
