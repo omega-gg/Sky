@@ -405,6 +405,9 @@ None of them matters for our users.
   warning and uses 1 ms.
 - **Reload timeout:** the comment of `BACKENDMANAGER_TIMEOUT_RELOAD` says 3 minutes, it's 30
   seconds.
+- **Audio mode while paused:** the source loads again for this mode but it waits for the play, so we
+  look like we are loading and `outputActive` is not updated. The playback goes on from the right
+  time.
 
 ## QWindowKit: a pull request to send (2026-12-30)
 

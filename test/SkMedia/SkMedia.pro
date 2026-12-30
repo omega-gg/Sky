@@ -21,19 +21,37 @@ INCLUDEPATH += ../SkGui \
                $$SK/include/$$QTX/QtQuick
 
 HEADERS += ../SkGui/TestBackend.h \
+           TestVideo.h \
            TestWave.h
 
-SOURCES += TestBackendManager.cpp \
+SOURCES += TestBackendFfmpeg.cpp \
+           TestBackendManager.cpp \
            TestBackendSubtitle.cpp \
+           TestBackendYuv.cpp \
            TestChromecast.cpp \
            TestChromecastScanner.cpp \
            TestControllerMedia.cpp \
            TestControllerMediaVbml.cpp \
            TestFfmpegDownload.cpp \
+           TestFfmpegEncoder.cpp \
+           TestFfmpegGraph.cpp \
+           TestFfmpegPlayer.cpp \
+           TestFfmpegRelay.cpp \
            TestMediaDownload.cpp
 
 CONFIG(debug, debug|release) {
     LIBS += -lSkGuiD -lSkBackendD -lSkMediaD
 } else {
     LIBS += -lSkGui -lSkBackend -lSkMedia
+}
+
+# NOTE: The tests of the FFmpeg classes create their videos.
+!contains(DEFINES, SK_VLC) {
+    QT += multimedia
+
+    INCLUDEPATH += $$SK/include/ffmpeg
+
+    LIBS += -lsk-avformat \
+            -lsk-avcodec \
+            -lsk-avutil
 }
