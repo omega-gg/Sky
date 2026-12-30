@@ -105,6 +105,8 @@ private: // Functions
     // NOTE: A player that reads our file.
     QTcpSocket * request(const QByteArray & range = QByteArray());
 
+    void send(QTcpSocket * socket);
+
     // NOTE: This waits for this many bytes after the header.
     bool wait(QTcpSocket * socket, int length);
 
@@ -125,6 +127,7 @@ private: // Variables
 
     QByteArray _data;
 
+    QByteArray _request;
     QByteArray _header;
     QByteArray _content;
 };
@@ -173,16 +176,23 @@ void TestHookTorrent::start()
 
 QTcpSocket * TestHookTorrent::request(const QByteArray & range)
 {
+    _request = "GET / HTTP/1.1\r\n" + range + "\r\n";
+
     _header .clear();
     _content.clear();
 
     QTcpSocket * socket = new QTcpSocket(_parent);
 
-    socket->connectToHost("127.0.0.1", QUrl(_backend->source()).port());
-
-    socket->write("GET / HTTP/1.1\r\n" + range + "\r\n");
+    send(socket);
 
     return socket;
+}
+
+void TestHookTorrent::send(QTcpSocket * socket)
+{
+    socket->connectToHost("127.0.0.1", QUrl(_backend->source()).port());
+
+    socket->write(_request);
 }
 
 bool TestHookTorrent::wait(QTcpSocket * socket, int length)
@@ -195,7 +205,14 @@ bool TestHookTorrent::wait(QTcpSocket * socket, int length)
         {
             int index = _content.indexOf("\r\n\r\n");
 
-            if (index == -1) return false;
+            if (index == -1)
+            {
+                // NOTE: The hook skips us when its thread doesn't have the file yet, so we connect
+                //       again like FFmpeg.
+                if (socket->state() == QAbstractSocket::UnconnectedState) send(socket);
+
+                return false;
+            }
 
             _header  = _content.left(index);
             _content = _content.mid (index + 4);
