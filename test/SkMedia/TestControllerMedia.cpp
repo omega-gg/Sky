@@ -158,7 +158,11 @@ void TestControllerMedia::cleanup()
 
 void TestControllerMedia::properties()
 {
+#ifdef SK_VLC
+    QVERIFY(WControllerMedia::versionVlc().isEmpty() == false);
+#else
     QVERIFY(WControllerMedia::versionFfmpeg().isEmpty() == false);
+#endif
 
     QVERIFY(wControllerMedia->loader() == NULL);
 
@@ -630,6 +634,7 @@ void TestControllerMedia::clearMedias()
 
 void TestControllerMedia::canDownload()
 {
+#ifndef SK_NO_MEDIADOWNLOAD
     WMediaReply * reply = get("ftp://a.gg/a");
 
     QVERIFY(reply->canDownload());
@@ -639,6 +644,7 @@ void TestControllerMedia::canDownload()
     QVERIFY(reply->canDownload() == false);
 
     QVERIFY(get("file:///a.mp4")->canDownload() == false);
+#endif
 }
 
 void TestControllerMedia::toVbml()
@@ -659,6 +665,7 @@ void TestControllerMedia::toVbml()
 // NOTE: These don't start anything.
 void TestControllerMedia::startDownload()
 {
+#ifndef SK_NO_MEDIADOWNLOAD
     QVERIFY(wControllerMedia->startDownload(NULL, QVariantMap(),
                                             WAbstractBackend::QualityDefault, false) == NULL);
 
@@ -670,13 +677,16 @@ void TestControllerMedia::startDownload()
     // NOTE: There is no audio.
     QVERIFY(wControllerMedia->startDownload(reply, QVariantMap(),
                                             WAbstractBackend::QualityDefault, true) == NULL);
+#endif
 }
 
 void TestControllerMedia::log()
 {
+#ifndef SK_VLC
     WControllerMedia::setLogVerbosity(-8);
 
     WControllerMedia::startLog();
+#endif
 }
 
 W_TEST(TestControllerMedia)

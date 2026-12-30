@@ -27,13 +27,13 @@
 #include <Test.h>
 #include <TestVideo.h>
 
+#ifndef SK_NO_FFMPEGENCODER
+
 // FFmpeg includes
 extern "C"
 {
 #include <libavutil/hwcontext.h>
 }
-
-#ifndef SK_NO_FFMPEGENCODER
 
 //-------------------------------------------------------------------------------------------------
 // TestFfmpegEncoder
