@@ -16,11 +16,16 @@ threshold="10"
 
 runTests()
 {
+    result=0
+
     for path in test/Sk*; do
 
         # NOTE: The benchmarks run once, we only measure them in runBenchmarks.
-        build/$1/Test${path#test/Sk} -iterations 1
+        # NOTE: When a module fails we still run the next ones.
+        build/$1/Test${path#test/Sk} -iterations 1 || result=1
     done
+
+    return $result
 }
 
 runBenchmarks()
