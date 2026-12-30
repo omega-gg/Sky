@@ -139,7 +139,9 @@ public: // WBackendNet reimplementation
     /* virtual */ WAbstractBackend::Output getTrackOutput(const QString & url) const
     {
         if (getTrackId(url) == "audio")
-             return WAbstractBackend::OutputAudio;
+        {
+            return WAbstractBackend::OutputAudio;
+        }
         else return WAbstractBackend::OutputMedia;
     }
 
@@ -172,6 +174,18 @@ public: // WBackendNet reimplementation
         return "http://" + _id + ".gg/" + type + '/' + info.id;
     }
 
+    /* virtual */ WBackendNetQuery getQuerySource(const QString              & url,
+                                                  WAbstractBackend::SourceMode mode) const
+    {
+        QString path = getPath(url, "source");
+
+        if (mode == WAbstractBackend::SourceSafe)
+        {
+            return createQuery(path + "/safe");
+        }
+        else return createQuery(path);
+    }
+
     /* virtual */ WBackendNetQuery getQueryTrack(const QString & url) const
     {
         return createQuery(getPath(url, "track"));
@@ -182,7 +196,9 @@ public: // WBackendNet reimplementation
         QString path = getPath(url, "playlist");
 
         if (path.isEmpty())
-             return createQuery(getPath(url, "feed"));
+        {
+            return createQuery(getPath(url, "feed"));
+        }
         else return createQuery(path);
     }
 
@@ -217,6 +233,11 @@ public: // WBackendNet reimplementation
         apply(&reply, data, query);
 
         reply.medias.insert(WAbstractBackend::QualityDefault, value(data, "media"));
+
+        if (data.contains("audio"))
+        {
+            reply.audios.insert(WAbstractBackend::QualityDefault, value(data, "audio"));
+        }
 
         return reply;
     }
@@ -372,7 +393,9 @@ private: // Functions
         QString name = getName(url, type);
 
         if (name.isEmpty())
-             return QString();
+        {
+            return QString();
+        }
         else return type + '/' + name;
     }
 
@@ -381,7 +404,9 @@ private: // Functions
         QString prefix = "http://" + _id + ".gg/" + type + '/';
 
         if (url.startsWith(prefix))
-             return url.mid(prefix.length()).section('#', 0, 0);
+        {
+            return url.mid(prefix.length()).section('#', 0, 0);
+        }
         else return QString();
     }
 
@@ -443,14 +468,18 @@ public: // WBackendLoader reimplementation
     /* virtual */ QString coverFromId(const QString & id) const
     {
         if (id == "test")
-             return "cover";
+        {
+            return "cover";
+        }
         else return QString();
     }
 
     /* virtual */ QString hubFromId(const QString & id) const
     {
         if (id == "test")
-             return "hub";
+        {
+            return "hub";
+        }
         else return QString();
     }
 
@@ -474,7 +503,9 @@ protected: // WBackendLoader reimplementation
         QString id = url.section('.', 0, 0);
 
         if (url.startsWith(id + ".gg") && checkId(id))
-             return id;
+        {
+            return id;
+        }
         else return QString();
     }
 

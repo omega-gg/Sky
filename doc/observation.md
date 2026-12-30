@@ -377,6 +377,25 @@ None of them matters for our users.
 - **File left open:** `WTorrentThread` doesn't close its file when the hook is deleted while it
   plays, only when it stops.
 
+## Medias and subtitles: findings (2026-12-30)
+
+**Status:** open. Found while writing the unit tests of SkMedia, where most of them have a FIXME.
+
+- **Subtitles when going back:** a text that is gone doesn't show again when the time goes straight
+  back into it. Our applications don't do this: a seek buffers, which hides the subtitles and clears
+  the text.
+- **Changing the subtitles while they load:** the new ones never load. `setSource` uses the same
+  item for both, and the end of the first query deletes it.
+- **Reload:** `onSourceLoaded` doesn't release the backend when it asks for a reload, so this
+  backend stays in memory until we quit. YouTube and Twitch use it.
+- **Two modes at once:** a source that is already loading is shared with a second player, even when
+  one of them asks for the audio only.
+- **Last subtitle:** it's dropped when the file doesn't end with an empty line.
+- **VBML with a gap:** a source without a media goes on until the end of the list, so we never play
+  the next ones. We found no VBML like this.
+- **VBML inside a VBML:** when the second one is longer than its source, we play all of it.
+- **Ambient:** it's missing when a timeline comes from the cache after a redirection.
+
 ## QWindowKit: a pull request to send (2026-12-30)
 
 **Status:** open. We changed our copy, we could send the change to

@@ -4,6 +4,7 @@ SUBDIRS = SkCore \
           SkBackend \
           SkGui \
           SkBarcode \
-          SkTorrent
+          SkTorrent \
+          SkMedia
 
 greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += SkMultimedia
