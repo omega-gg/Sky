@@ -407,12 +407,13 @@ void TestBackendSubtitle::setSource()
 
     QCOMPARE(spySource.count(), 2);
 
-    QTRY_COMPARE(spy.count(), 1);
+    QTRY_COMPARE(_subtitle->text(), QString("b"));
 
-    // FIXME: The end of the first query deletes the item of the second one.
-    QEXPECT_FAIL("", "The second source is not loaded", Continue);
+    // NOTE: The first source is not loaded.
+    QCOMPARE(spy.count(), 2);
 
-    QCOMPARE(_subtitle->text(), QString("b"));
+    QCOMPARE(spy.first().first().toBool(), false);
+    QCOMPARE(spy.last ().first().toBool(), true);
 
     // NOTE: The text goes away while we load the next one.
     add("1\n00:00:01,000 --> 00:00:02,000\na\n\n");

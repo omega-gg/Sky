@@ -560,6 +560,8 @@ void WBackendSubtitle::setSource(const QString & url)
 
     if (d->source == url) return;
 
+    if (d->item) d->onQueryCompleted();
+
     d->source = url;
 
     d->list.clear();
@@ -577,10 +579,6 @@ void WBackendSubtitle::setSource(const QString & url)
              item->loadSource(url);
         }
         else item->loadSource(fileUrl);
-    }
-    else if (d->item)
-    {
-        d->onQueryCompleted();
     }
 
     emit sourceChanged();

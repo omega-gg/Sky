@@ -384,8 +384,6 @@ None of them matters for our users.
 - **Subtitles when going back:** a text that is gone doesn't show again when the time goes straight
   back into it. Our applications don't do this: a seek buffers, which hides the subtitles and clears
   the text.
-- **Changing the subtitles while they load:** the new ones never load. `setSource` uses the same
-  item for both, and the end of the first query deletes it.
 - **Reload:** `onSourceLoaded` doesn't release the backend when it asks for a reload, so this
   backend stays in memory until we quit. YouTube and Twitch use it.
 - **Two modes at once:** a source that is already loading is shared with a second player, even when
