@@ -45,7 +45,7 @@ CONFIG(debug, debug|release) {
     LIBS += -lSkGui -lSkBackend -lSkMedia
 }
 
-# NOTE: The tests of the FFmpeg classes create their videos.
+# NOTE: We need FFmpeg to generate the videos that we test.
 !contains(DEFINES, SK_VLC) {
     QT += multimedia
 
