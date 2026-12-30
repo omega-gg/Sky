@@ -36,6 +36,10 @@
 
 #ifndef SK_NO_BACKENDFFMPEG
 
+// Qt includes
+#include <QAudioDevice>
+#include <QMediaDevices>
+
 //-------------------------------------------------------------------------------------------------
 // TestBackendFfmpeg
 //-------------------------------------------------------------------------------------------------
@@ -560,6 +564,11 @@ void TestBackendFfmpeg::outputPaused()
     // FIXME: We load again but we wait for the play.
     QEXPECT_FAIL("", "The backend is loading while paused", Continue);
     QCOMPARE(_backend->isLoading(), false);
+
+    if (QMediaDevices::defaultAudioOutput().isNull())
+    {
+        QSKIP("This computer has no audio device");
+    }
 
     _backend->play();
 
