@@ -12,6 +12,7 @@
 #if defined(Q_OS_WINDOWS)
 #  include "win32windowcontext_p.h"
 #elif defined(Q_OS_MAC)
+#  include <QtGui/QGuiApplication>
 #  include "cocoawindowcontext_p.h"
 #elif defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #  include "qwindowkit_linux.h"
@@ -58,7 +59,10 @@ namespace QWK {
 #  if defined(Q_OS_WINDOWS)
         return new Win32WindowContext();
 #  elif defined(Q_OS_MAC)
-        return new CocoaWindowContext();
+        // NOTE: The window id is only a NSView on the cocoa platform.
+        if (QGuiApplication::platformName() == QStringLiteral("cocoa")) {
+            return new CocoaWindowContext();
+        }
 #  elif defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         if (Private::isWaylandPlatform() && Private::waylandAPI().isValid()) {
             return new LinuxWaylandContext();

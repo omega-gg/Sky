@@ -376,3 +376,17 @@ None of them matters for our users.
   instead of `resuming`. This only changes the label.
 - **File left open:** `WTorrentThread` doesn't close its file when the hook is deleted while it
   plays, only when it stops.
+
+## QWindowKit: a pull request to send (2026-12-30)
+
+**Status:** open. We changed our copy, we could send the change to
+[stdware/qwindowkit](https://github.com/stdware/qwindowkit).
+
+- **The crash:** on macOS, QWindowKit uses the window id as a `NSView`. This is only true on the
+  `cocoa` platform. With `QT_QPA_PLATFORM=offscreen` the id is a small number, so the first window
+  crashes.
+- **Our change:** `createContext` in `windowagentbase.cpp` only creates a `CocoaWindowContext` on
+  `cocoa`, and falls back to `QtWindowContext` otherwise. They already check the platform this way
+  on Linux.
+- **Their side:** the `main` branch still has the crash, and we found no issue or pull request
+  about it. Until they have the change, we need to keep it when we update our copy.
