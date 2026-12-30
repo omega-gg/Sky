@@ -1398,8 +1398,12 @@ void WFfmpegPlayerPrivate::runRead(WFfmpegInput * input)
 
             mutex.lock();
 
-            if (video) queueVideo.eof = true;
-            if (audio) queueAudio.eof = true;
+            // NOTE: A seek waiting is not the end so we read again from its position.
+            if (input->seek == -1)
+            {
+                if (video) queueVideo.eof = true;
+                if (audio) queueAudio.eof = true;
+            }
 
             if (starving && isReady())
             {
@@ -2395,6 +2399,10 @@ void WFfmpegPlayerPrivate::applySeek(int msec)
     {
         input->seek = msec;
     }
+
+    // NOTE: There is more to read after a seek.
+    queueVideo.eof = false;
+    queueAudio.eof = false;
 
     step = false;
 
