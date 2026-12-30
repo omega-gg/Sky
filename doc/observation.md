@@ -194,6 +194,12 @@ that stay in memory today would then be deleted everywhere, and some code may st
 the reply outlives its `QNetworkAccessManager`. No application does it for now: MotionBox keeps its
 proxy loader until the end.
 
+**Deleting a loader with its own `abort`:** it crashes on macOS when it's loading, `WLoaderBarcode`
+for instance. `~WAbstractLoaderPrivate` calls `abort` when the loader is already destroyed. GCC
+calls the empty one of `WAbstractLoader`, but Clang can keep the one of the loader. No application
+does it for now, they keep their loaders until the end. To fix later: we shouldn't call `abort`
+from this destructor.
+
 **Proxy password:** it is sent as the user name. That works around Qt, which sends nothing when the
 user name is empty.
 
