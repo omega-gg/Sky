@@ -108,9 +108,6 @@ private: // Functions
 
     bool wait(WMediaDownload * download);
 
-    // NOTE: The folder is also empty before the thread starts, so we wait for its end.
-    bool waitThread();
-
     QStringList files() const;
 
     QString read(const QString & name) const;
@@ -162,14 +159,6 @@ bool TestMediaDownload::wait(WMediaDownload * download)
     QSignalSpy spy(download, SIGNAL(ended()));
 
     return (spy.wait() && download->isRunning() == false);
-}
-
-bool TestMediaDownload::waitThread()
-{
-    return QTest::qWaitFor([]()
-    {
-        return (wControllerMedia->findChild<WFfmpegDownload *>() == NULL);
-    });
 }
 
 QStringList TestMediaDownload::files() const
@@ -439,7 +428,8 @@ void TestMediaDownload::abortDeleted()
 {
     delete download(_server->url("/none.wav"));
 
-    QVERIFY(waitThread());
+    // NOTE: The folder is also empty before the thread starts, so we wait for its end.
+    QTRY_VERIFY(wControllerMedia->findChild<WFfmpegDownload *>() == NULL);
 
     QCOMPARE(files(), QStringList());
 }
@@ -452,7 +442,7 @@ void TestMediaDownload::remove()
 
     QTRY_VERIFY(media == NULL);
 
-    QVERIFY(waitThread());
+    QTRY_VERIFY(wControllerMedia->findChild<WFfmpegDownload *>() == NULL);
 
     QCOMPARE(files(), QStringList());
 }
