@@ -40,12 +40,12 @@ Item
     property alias padding: buttonFull.padding
     property alias spacing: buttonFull.spacing
 
-    property alias checkable: buttonText.checkable
+    property alias checkable: buttonFull.checkable
     property alias checked  : buttonFull.checked
 
     //---------------------------------------------------------------------------------------------
 
-    property alias isSourceDefault: buttonFull.isSourceDefault
+    property alias isIconDefault: buttonFull.isIconDefault
 
     property alias icon       : buttonFull.icon
     property alias iconDefault: buttonFull.iconDefault
@@ -113,7 +113,7 @@ Item
     // Children
     //---------------------------------------------------------------------------------------------
 
-    ButtonPush
+    ButtonPushFull
     {
         id: buttonFull
 
