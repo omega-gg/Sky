@@ -98,8 +98,8 @@ jobs:
 # macOS
 #--------------------------------------------------------------------------------------------------
 
-# NOTE: GitHub has few Macs and cancels the jobs that wait too long. So we only run two
-#       at once: Qt 5 and Qt 6, macOS then iOS. When a job fails the next one still runs.
+# NOTE: GitHub has few Macs and cancels the jobs that wait too long. So we run the macOS and iOS
+#       jobs one by one. When a job fails the next one still runs.
 
   macOS_qt5:
     needs: release
@@ -114,7 +114,8 @@ jobs:
         gh release upload build ../Sky-macOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
 
   macOS_qt6:
-    needs: release
+    needs: macOS_qt5
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v5
@@ -131,7 +132,7 @@ jobs:
 #--------------------------------------------------------------------------------------------------
 
   iOS_qt5:
-    needs: macOS_qt5
+    needs: macOS_qt6
     if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
@@ -144,7 +145,7 @@ jobs:
         gh release upload build ../Sky-iOS-qt5-$GITHUB_RUN_NUMBER.zip --clobber
 
   iOS_qt6:
-    needs: macOS_qt6
+    needs: iOS_qt5
     if: ${{ !cancelled() }}
     runs-on: macos-15
     steps:
