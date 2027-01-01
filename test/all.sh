@@ -17,7 +17,9 @@ threshold="10"
 # NOTE: Like an application, we deploy the QML of Sky before loading it.
 deployQml()
 {
-    path="$1/$2"
+    mode="$1"
+
+    path="build/$1/qml/$2"
 
     defines="$3"
 
@@ -27,15 +29,27 @@ deployQml()
     mkdir -p $path
 
     bin/deployer $path "QtQuick QtMultimedia" $path.qrc "QT_6 QT_NEW $defines" "$@" > /dev/null
+
+    if [ $mode != "coverage" ]; then return; fi
+
+    # NOTE: gcovr can't read QML, so each function adds its name to the 'covered' object.
+    for file in "$@"; do
+
+        name=${file#src/}
+
+        sed -i -E "/\{ *\}$/! {
+            /function [A-Za-z0-9]+ *\([^)]*\) *$/ N
+            s@function ([A-Za-z0-9]+) *\([^)]*\)[ \n]*\{@& covered['${name%.qml}.\1'] = 1;@
+        }" $path/$(basename $file)
+    done
 }
 
 runTests()
 {
-    deployQml build/$1/qml components DESKTOP test/SkQml/components/Main.qml src/SkyBase/*.qml \
-                                              src/SkyComponents/*.qml src/SkyPresentation/*.qml
+    deployQml $1 components DESKTOP test/SkQml/components/Main.qml src/SkyBase/*.qml \
+                                    src/SkyComponents/*.qml src/SkyPresentation/*.qml
 
-    deployQml build/$1/qml touch MOBILE test/SkQml/touch/Main.qml src/SkyBase/*.qml \
-                                        src/SkyTouch/*.qml
+    deployQml $1 touch MOBILE test/SkQml/touch/Main.qml src/SkyBase/*.qml src/SkyTouch/*.qml
 
     result=0
 
@@ -62,7 +76,10 @@ runBenchmarks()
         SK_TEST=$class $build/Test${module#Sk} $functions -callgrind -o $build/bench.csv,csv
 
         # NOTE: Columns are function, tag, metric and value.
-        tr -d '"' < $build/bench.csv | awk -F, -v class=$class '{ print class "\t" $1 "\t" $4 }'
+        tr -d '"' < $build/bench.csv | awk -F, -v class=$class '
+
+            { print class "\t" $1 ($2 ? "(" $2 ")" : "") "\t" $4 }
+        '
     done
 }
 
@@ -87,9 +104,42 @@ checkBenchmarks()
     ' test/benchmark.tsv $1
 }
 
+# NOTE: The functions that we don't call are in build/coverage.
+checkCoverageQml()
+{
+    grep -hoE "covered\['$1/[^']+" build/coverage/qml/*/*.qml | cut -c 10- | sort -u | \
+    awk -v module=$1 -v minimum=$2 '
+
+        NR == FNR { covered[$0]; next }
+
+        { total++ }
+
+        $0 in covered { count++; next }
+
+        { print > "build/coverage/" module ".txt" }
+
+        END {
+            percent = count / total * 100
+
+            printf "%s\t%d of %d functions, %.1f%%\n", module, count, total, percent
+
+            if (percent < minimum) exit 1
+        }
+
+    ' build/coverage/qml/covered.txt -
+}
+
 checkCoverage()
 {
     while read module functions lines; do
+
+        # NOTE: The QML has no lines, and its folders start with 'Sky'.
+        if [ "$lines" = "" ]; then
+
+            checkCoverageQml $module $functions
+
+            continue
+        fi
 
         mkdir -p build/coverage/$module
 
@@ -129,6 +179,9 @@ export QT_QUICK_BACKEND="software"
 # NOTE: The instruction counts have to be the same on each run.
 export QT_HASH_SEED="0"
 
+# NOTE: This always compiles the QML, like the first run of an application.
+export QML_DISABLE_DISK_CACHE="1"
+
 # NOTE Windows: Qt Test has no output without a console.
 export QT_FORCE_STDERR_LOGGING="1"
 
@@ -137,6 +190,9 @@ export QT_FORCE_STDERR_LOGGING="1"
 #--------------------------------------------------------------------------------------------------
 
 if [ $1 = "bench" ]; then
+
+    # NOTE: The JIT depends on the timing, so we can't count its instructions.
+    export QV4_FORCE_INTERPRETER="1"
 
     runBenchmarks > $build/benchmark.tsv
 

@@ -21,7 +21,9 @@ HEADERS += TestQml.h
 
 SOURCES += TestBaseLineEdit.cpp \
            TestLoad.cpp \
-           TestQml.cpp
+           TestPerformance.cpp \
+           TestQml.cpp \
+           TestScrollList.cpp
 
 OTHER_FILES += components/Main.qml \
                touch/Main.qml

@@ -60,8 +60,9 @@ passes `TEST=true`:
   - `bench`: compares the instruction counts to `benchmark.tsv`. The new counts are printed and
     written to `build/test/benchmark.tsv`, we copy them for an intended change;
   - `coverage`: runs the tests and compares the coverage to `coverage.tsv`.
-- **`benchmark.tsv`**: class, function, instructions.
-- **`coverage.tsv`**: module, minimum % of functions, minimum % of lines.
+- **`benchmark.tsv`**: class, function, instructions. A row of a data table is in parentheses.
+- **`coverage.tsv`**: module, minimum % of functions, minimum % of lines. The QML folders only
+  have the functions.
 
 A test file looks like this:
 ```cpp

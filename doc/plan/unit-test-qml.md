@@ -64,10 +64,9 @@ void TestBaseLineEdit::select()
 ## Performance
 - `QBENCHMARK` and callgrind count the instructions, with the same limit of +10%.
 - **What we measure:**
-  - creating and deleting the heavy components: `BaseWall`, `WallVideo`, `TabsBrowser`,
-    `StyleComponents` and `StyleTouch`;
+  - creating and deleting heavy components: `WallVideo`, `TabsBrowser` and `StyleComponents`;
   - scrolling a list of 1000 items;
-  - loading a whole set, which is part of the startup time of an application.
+  - compiling the whole Components set, which is part of the startup time of an application.
 - **Stable counts:** `QV4_FORCE_INTERPRETER=1` turns off the QML compiler that works while the
   application runs, and `QML_DISABLE_DISK_CACHE=1` its cache on the disk.
 - **A benchmark protects nothing until its reference is in `benchmark.tsv`**, it's only listed as
@@ -77,10 +76,11 @@ void TestBaseLineEdit::select()
   Sky-runtime.
 
 ## Coverage
-`gcovr` can't read QML. For the coverage run only, an `awk` script of a few lines in `all.sh` adds
-one call at the start of each function of the prepared copy, about 580 functions. The test writes
-the names it has seen, and `all.sh` compares the % of each set with the minimum in `coverage.tsv`,
-then prints the functions that nobody called. Signal handlers and bindings aren't counted.
+`gcovr` can't read QML. For the coverage run only, a `sed` command in `all.sh` adds one instruction
+at the start of each function of the prepared copy, 635 functions. The test writes the names it has
+seen, and `all.sh` compares the % of each folder with the minimum in `coverage.tsv`. The functions
+that nobody called are in `build/coverage/<folder>.txt`. Signal handlers and bindings aren't
+counted.
 
 ## Files
 In `Sky/test/`:
@@ -90,7 +90,8 @@ In `Sky/test/`:
 - **`SkQml/components/Main.qml`** and **`SkQml/touch/Main.qml`**: the window of each set.
 - **`SkQml/TestLoad.cpp`**: one row per component, from the files in the folder, so that a new
   component is tested without changing anything.
-- **`SkQml/Test*.cpp`**: one file per component, named like it.
+- **`SkQml/TestPerformance.cpp`**: the benchmarks of the whole set and of the heavy components.
+- **The other `SkQml/Test*.cpp`**: one file per component, named like it.
 - **`all.sh`**: prepares the QML, then the coverage and the two variables above.
 - **`coverage.tsv`**, **`benchmark.tsv`**: the new rows.
 
@@ -136,8 +137,6 @@ offers it to everyone. So we fix these names in step 1, as its own commit.
 ## Risks
 - **The counts can move** with threads and timers. A benchmark that isn't stable within 1% is
   removed, a random failure is worse than no measure.
-- **`deployer` on Linux and macOS** has to find the Qt libraries from `all.sh`. To confirm in
-  step 1.
 - **No GPU:** with the software renderer, shaders and blurry text can't be tested.
 - **Popups and focus** can differ with the offscreen platform. What doesn't work there stays for
   Sky-runtime.

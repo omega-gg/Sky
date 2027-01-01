@@ -34,6 +34,7 @@
 #include <WBackendSubtitle>
 #include <WControllerApplication>
 #include <WControllerDeclarative>
+#include <WControllerFile>
 #include <WControllerNetwork>
 #include <WControllerPlaylist>
 #include <WDeclarativeAnimated>
@@ -125,6 +126,11 @@ static void registerTypes()
 #endif
     qmlRegisterType<WBackendSubtitle>("Sky", 1,0, "BackendSubtitle");
 
+    QQmlEngine * engine = wControllerDeclarative->engine();
+
+    // NOTE: For the coverage, each function of the QML adds its name to this object.
+    engine->globalObject().setProperty("covered", engine->newObject());
+
     wControllerDeclarative->setContextProperty("sk",                 sk);
     wControllerDeclarative->setContextProperty("controllerNetwork",  wControllerNetwork);
     wControllerDeclarative->setContextProperty("controllerPlaylist", wControllerPlaylist);
@@ -166,6 +172,12 @@ void TestQml::initTestCase()
 void TestQml::cleanupTestCase()
 {
     delete _view;
+
+    QQmlEngine * engine = wControllerDeclarative->engine();
+
+    QString names = engine->evaluate("Object.keys(covered).join('\\n')").toString();
+
+    WControllerFile::writeFile(_path + "../covered.txt", names.toUtf8() + '\n');
 }
 
 void TestQml::cleanup()
