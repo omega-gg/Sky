@@ -375,7 +375,8 @@ elif [ "$2" = "test" ]; then
 elif [ "$2" = "coverage" ]; then
 
     # NOTE: This requires a debug build. We don't mix its objects with the release ones.
-    $qmake -r -spec $spec "CONFIG+=debug gcov" TEST=true OBJECTS_DIR=gcov ..
+    $qmake -r -spec $spec "CONFIG+=debug gcov" "QMAKE_CXXFLAGS+=-fprofile-update=atomic" \
+           TEST=true OBJECTS_DIR=gcov ..
 
 elif [ $1 = "iOS" ]; then
 
