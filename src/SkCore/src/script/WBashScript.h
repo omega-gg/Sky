@@ -64,6 +64,10 @@ class SK_CORE_EXPORT WBashScript : public QObject, public WPrivatable
     // NOTE: This is useful to override the bash default path.
     Q_PROPERTY(QString pathBash READ pathBash WRITE setPathBash NOTIFY pathBashChanged)
 
+    // NOTE: Apply the user settings to bash. It's slow with Git bash on Windows.
+    Q_PROPERTY(bool loginEnabled READ loginEnabled WRITE setLoginEnabled
+               NOTIFY loginEnabledChanged)
+
 public:
     explicit WBashScript(QObject * parent = NULL);
 
@@ -88,11 +92,16 @@ signals:
 
     void pathBashChanged();
 
+    void loginEnabledChanged();
+
 public: // Properties
     bool isRunning() const;
 
     QString pathBash() const;
     void    setPathBash(const QString & path);
+
+    bool loginEnabled() const;
+    void setLoginEnabled(bool enabled);
 
 private:
     W_DECLARE_PRIVATE(WBashScript)

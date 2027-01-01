@@ -40,6 +40,8 @@ private slots:
     void findBash();
     void pathBash();
 
+    void loginEnabled();
+
     void run       ();
     void runInvalid();
 
@@ -135,6 +137,25 @@ void TestBashScript::pathBash()
     QCOMPARE(script.pathBash(), QString("a/bash"));
 
     QCOMPARE(spy.count(), 1);
+}
+
+void TestBashScript::loginEnabled()
+{
+    WBashScript script;
+
+    QVERIFY(script.loginEnabled());
+
+    QSignalSpy spy(&script, SIGNAL(loginEnabledChanged()));
+
+    script.setLoginEnabled(false);
+    script.setLoginEnabled(false);
+
+    QVERIFY(script.loginEnabled() == false);
+
+    QCOMPARE(spy.count(), 1);
+
+    // NOTE: The script finds its commands without the login.
+    QVERIFY(script.run(write("a.sh", "uname"), QStringList(), false).ok);
 }
 
 //-------------------------------------------------------------------------------------------------

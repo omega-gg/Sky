@@ -99,6 +99,8 @@ public: // Variables
 
     QString pathBash;
 
+    bool loginEnabled;
+
 #ifdef Q_OS_WIN
     QString environment;
 #endif

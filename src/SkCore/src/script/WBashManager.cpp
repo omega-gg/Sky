@@ -37,6 +37,8 @@ WBashManagerPrivate::WBashManagerPrivate(WBashManager * p) : WPrivate(p) {}
 
 void WBashManagerPrivate::init()
 {
+    loginEnabled = true;
+
     maxJobs = BASHMANAGER_MAX_JOBS;
 }
 
@@ -133,6 +135,8 @@ void WBashManagerPrivate::onScriptFinished(const WBashScriptResult & result)
     QString pathBash = d->pathBash;
 
     if (pathBash.isEmpty() == false) script->setPathBash(pathBash);
+
+    script->setLoginEnabled(d->loginEnabled);
 
     if (d->jobs.count() == d->maxJobs)
     {
@@ -253,6 +257,22 @@ void WBashManager::setPathBash(const QString & path)
     d->pathBash = path;
 
     emit pathBashChanged();
+}
+
+bool WBashManager::loginEnabled() const
+{
+    Q_D(const WBashManager); return d->loginEnabled;
+}
+
+void WBashManager::setLoginEnabled(bool enabled)
+{
+    Q_D(WBashManager);
+
+    if (d->loginEnabled == enabled) return;
+
+    d->loginEnabled = enabled;
+
+    emit loginEnabledChanged();
 }
 
 int WBashManager::maxJobs() const

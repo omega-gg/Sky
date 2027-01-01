@@ -59,6 +59,10 @@ class SK_CORE_EXPORT WBashManager : public QObject, public WPrivatable
     // NOTE: This is useful to override the bash default path.
     Q_PROPERTY(QString pathBash READ pathBash WRITE setPathBash NOTIFY pathBashChanged)
 
+    // NOTE: Apply the user settings to bash. It's slow with Git bash on Windows.
+    Q_PROPERTY(bool loginEnabled READ loginEnabled WRITE setLoginEnabled
+               NOTIFY loginEnabledChanged)
+
     Q_PROPERTY(int maxJobs READ maxJobs WRITE setMaxJobs NOTIFY maxJobsChanged)
 
 public:
@@ -80,11 +84,16 @@ signals:
 
     void pathBashChanged();
 
+    void loginEnabledChanged();
+
     void maxJobsChanged();
 
 public: // Properties
     QString pathBash() const;
     void    setPathBash(const QString & path);
+
+    bool loginEnabled() const;
+    void setLoginEnabled(bool enabled);
 
     int  maxJobs() const;
     void setMaxJobs(int max);

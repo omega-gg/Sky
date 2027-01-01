@@ -86,6 +86,8 @@ void WBashScriptPrivate::init()
 {
     running = false;
 
+    loginEnabled = true;
+
 #if defined(Q_OS_WIN) && defined(QT_NEW)
     job = NULL;
 #endif
@@ -296,7 +298,9 @@ void WBashScriptPrivate::onOutputError()
 
     QStringList list;
 
-    list.append("-lc");
+    if (d->loginEnabled) list.append("-lc");
+    else                 list.append("-c");
+
     list.append(command);
 
 #ifndef QT_4
@@ -538,7 +542,9 @@ void WBashScript::setPathBash(const QString & path)
 
         pathUser.remove("/bash.exe");
 
-        QString pathMingw = pathUser.replace("usr/", "mingw64/");
+        QString pathMingw = pathUser;
+
+        pathMingw.replace("usr/", "mingw64/");
 
         if (QFile::exists(pathMingw))
         {
@@ -550,6 +556,22 @@ void WBashScript::setPathBash(const QString & path)
 #endif
 
     emit pathBashChanged();
+}
+
+bool WBashScript::loginEnabled() const
+{
+    Q_D(const WBashScript); return d->loginEnabled;
+}
+
+void WBashScript::setLoginEnabled(bool enabled)
+{
+    Q_D(WBashScript);
+
+    if (d->loginEnabled == enabled) return;
+
+    d->loginEnabled = enabled;
+
+    emit loginEnabledChanged();
 }
 
 #endif // SK_NO_SCRIPTBASH

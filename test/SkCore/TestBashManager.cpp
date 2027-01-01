@@ -73,20 +73,24 @@ void TestBashManager::properties()
 
     QCOMPARE(manager.maxJobs(), 8);
 
-    QSignalSpy spyPath(&manager, SIGNAL(pathBashChanged()));
-    QSignalSpy spyJobs(&manager, SIGNAL(maxJobsChanged ()));
+    QSignalSpy spyPath (&manager, SIGNAL(pathBashChanged    ()));
+    QSignalSpy spyLogin(&manager, SIGNAL(loginEnabledChanged()));
+    QSignalSpy spyJobs (&manager, SIGNAL(maxJobsChanged     ()));
 
     for (int i = 0; i < 2; i++)
     {
-        manager.setPathBash("a/bash");
-        manager.setMaxJobs (2);
+        manager.setPathBash    ("a/bash");
+        manager.setLoginEnabled(false);
+        manager.setMaxJobs     (2);
     }
 
-    QCOMPARE(manager.pathBash(), QString("a/bash"));
-    QCOMPARE(manager.maxJobs (), 2);
+    QCOMPARE(manager.pathBash    (), QString("a/bash"));
+    QCOMPARE(manager.loginEnabled(), false);
+    QCOMPARE(manager.maxJobs     (), 2);
 
-    QCOMPARE(spyPath.count(), 1);
-    QCOMPARE(spyJobs.count(), 1);
+    QCOMPARE(spyPath .count(), 1);
+    QCOMPARE(spyLogin.count(), 1);
+    QCOMPARE(spyJobs .count(), 1);
 }
 
 void TestBashManager::resultToMap()

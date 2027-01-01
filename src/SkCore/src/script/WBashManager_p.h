@@ -75,6 +75,8 @@ public: // Slots
 public: // Variables
     QString pathBash;
 
+    bool loginEnabled;
+
     QList<WBashScript *> scripts;
     WListId              ids;
 
