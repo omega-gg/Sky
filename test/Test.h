@@ -30,9 +30,9 @@
 // Defines
 
 // NOTE: This adds the class to the tests that we run in main.cpp.
-#define W_TEST(Class)                                                                   \
-                                                                                        \
-static const bool test = (tests.append([]() -> QObject * { return new Class; }), true);
+#define W_TEST(Class)                                                                          \
+                                                                                               \
+static const bool test##Class = (tests.append([]() -> QObject * { return new Class; }), true);
 
 // NOTE: The controllers are shared between the classes, so we create them once.
 #define W_TEST_CONTROLLER(Class)                 \

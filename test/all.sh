@@ -14,8 +14,29 @@ threshold="10"
 # Functions
 #--------------------------------------------------------------------------------------------------
 
+# NOTE: Like an application, we deploy the QML of Sky before loading it.
+deployQml()
+{
+    path="$1/$2"
+
+    defines="$3"
+
+    shift 3
+
+    rm -rf   $path
+    mkdir -p $path
+
+    bin/deployer $path "QtQuick QtMultimedia" $path.qrc "QT_6 QT_NEW $defines" "$@" > /dev/null
+}
+
 runTests()
 {
+    deployQml build/$1/qml components DESKTOP test/SkQml/components/Main.qml src/SkyBase/*.qml \
+                                              src/SkyComponents/*.qml src/SkyPresentation/*.qml
+
+    deployQml build/$1/qml touch MOBILE test/SkQml/touch/Main.qml src/SkyBase/*.qml \
+                                        src/SkyTouch/*.qml
+
     result=0
 
     for path in test/Sk*; do

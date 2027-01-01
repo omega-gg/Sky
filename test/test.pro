@@ -7,4 +7,5 @@ SUBDIRS = SkCore \
           SkTorrent \
           SkMedia
 
-greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += SkMultimedia
+greaterThan(QT_MAJOR_VERSION, 5): SUBDIRS += SkMultimedia \
+                                             SkQml
